@@ -1,6 +1,7 @@
 'use strict';
 // The way in from StackRun, without a password: GET /_stackrun/enter?t=<ticket>, and the script that leads back there:
-// GET /_stackrun/state and /_stackrun/back.js. Only for an app made with an owner token. StackRun has the token, the app
+// GET /_stackrun/state and /_stackrun/back.js. And the door through which StackRun gives the running app its memory:
+// POST /_stackrun/memory. Only for an app made with an owner token. StackRun has the token, the app
 // only its SHA-256, so the app's own settings are not enough to make a ticket: the token itself has to be inside.
 // No line our scripts log holds anything of a ticket, an email or a password. Paperclip's own log is not ours: it names
 // the email of a request it refuses.
@@ -8,6 +9,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const door = require('./memory-door.js');
+const save = require('./save.js');
 
 // A ticket is good for 60 s, and StackRun's clock and ours may differ by 60 s.
 const LIFE = 60000;
@@ -25,19 +28,23 @@ const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 // ---- the ticket. StackRun makes it with a copy of keyFrom and seal.
 // "v1." and base64url of: 12 bytes iv, the AES-256-GCM ciphertext, 16 bytes tag. Inside, as JSON:
 // t owner token, e email, z end of the hour (ms), p the trial's page, i made at (ms), n 16 random bytes (base64url).
-const keyFrom = (tokenSha256) => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(tokenSha256, 'hex'), Buffer.alloc(0), 'stackrun enter v1', 32));
+// A message for the door is sealed the same way under a word of its own, so that neither can be used as the other. It has
+// t, i and n too, and what scripts/memory-door.js reads.
+const ENTER = 'stackrun enter v1';
+const MEMORY = 'stackrun memory v1';
+const keyFrom = (tokenSha256, use) => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(tokenSha256, 'hex'), Buffer.alloc(0), use, 32));
 
-function seal(tokenSha256, data, iv = crypto.randomBytes(12)) {
-  const box = crypto.createCipheriv('aes-256-gcm', keyFrom(tokenSha256), iv);
+function seal(tokenSha256, data, iv = crypto.randomBytes(12), use = ENTER) {
+  const box = crypto.createCipheriv('aes-256-gcm', keyFrom(tokenSha256, use), iv);
   const sealed = Buffer.concat([box.update(JSON.stringify(data), 'utf8'), box.final()]);
   return `v1.${Buffer.concat([iv, sealed, box.getAuthTag()]).toString('base64url')}`;
 }
 
 // What is inside, or null when it was not sealed for this app or was changed on the way.
-function open(tokenSha256, ticket) {
+function open(tokenSha256, ticket, use = ENTER) {
   const bytes = Buffer.from(ticket.slice(3), 'base64url');
   try {
-    const box = crypto.createDecipheriv('aes-256-gcm', keyFrom(tokenSha256), bytes.subarray(0, 12), { authTagLength: 16 });
+    const box = crypto.createDecipheriv('aes-256-gcm', keyFrom(tokenSha256, use), bytes.subarray(0, 12), { authTagLength: 16 });
     box.setAuthTag(bytes.subarray(-16));
     return JSON.parse(Buffer.concat([box.update(bytes.subarray(12, -16)), box.final()]));
   } catch {
@@ -58,21 +65,13 @@ const isPage = (value) => {
     return false;
   }
 };
-const complete = (d) => typeof d.e === 'string' && d.e.includes('@') && Number.isFinite(d.z) && Number.isFinite(d.i)
-  && typeof d.n === 'string' && d.n !== '' && typeof d.p === 'string' && isPage(d.p);
+const complete = (d) => typeof d.e === 'string' && d.e.includes('@') && Number.isFinite(d.z) && typeof d.p === 'string' && isPage(d.p);
 
 const REFUSED = ['Open your Paperclip from StackRun', 'This link works once, for about a minute. Go back to the page where you started your Paperclip and open it from there.'];
 const OPENING = ['Opening your Paperclip', 'It is almost ready. This page opens it by itself.'];
 const escaped = (value) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---- what is kept over a restart
-
-// Written whole beside the file and renamed over it, so that no half a file is ever read.
-function save(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.new`, JSON.stringify(value), { mode: 0o600 });
-  fs.renameSync(`${file}.new`, file);
-}
 
 // { not, used }: tickets made up to "not" are refused, and used holds [random value, until when it matters]. No file
 // means that none was used; null, that there is one and it cannot be read.
@@ -150,8 +149,30 @@ function front({ target, limit, notice }) {
       return false;
     }
   }
-  // data: only what a ticket sealed for this app and with its owner token says. The way back is its page, else the one
-  // the last good ticket gave.
+  // Before anything is done with it. Without the note a restart still refuses a ticket made before now, as made before
+  // the front started; false for one from a clock ahead of ours, which has to wait until its time has come.
+  function note({ n, i }) {
+    used.set(n, i + LIFE + CLOCKS);
+    return keepUsed() || i < Date.now();
+  }
+  // What a ticket for this use says, and why it is not taken. `data` is only there when it was sealed for this app and has
+  // its owner token inside.
+  function read(ticket, use, isComplete) {
+    if (!/^v1\.[\w-]{40,4000}$/.test(ticket)) return { why: 'not a ticket' };
+    const data = open(hash, ticket, use);
+    if (!data) return { why: 'not sealed for this app' };
+    if (typeof data.t !== 'string' || sha(data.t) !== hash) return { why: 'another owner token' };
+    const now = Date.now();
+    let why;
+    if (!Number.isFinite(data.i) || typeof data.n !== 'string' || data.n === '' || !isComplete(data)) why = 'something is missing in it';
+    else if (now - data.i > LIFE + CLOCKS) why = 'too old';
+    else if (data.i - now > CLOCKS) why = 'from the future';
+    // Nothing from before a restart is taken, whether or not it was used.
+    else if (data.i < started) why = 'made before the front started';
+    else if (data.i <= unknown) why = 'what was used before is not known';
+    return { data, why };
+  }
+  // data: as read() gives it. The way back is its page, else the one the last good ticket gave.
   const refuse = (res, why, data) => {
     log(`refused: ${why}`);
     const page = typeof data?.p === 'string' && isPage(data.p) ? data.p : kept()?.page;
@@ -245,10 +266,7 @@ function front({ target, limit, notice }) {
       const state = health.status === 200 && health.json?.bootstrapStatus;
       if (state === 'ready' || state === 'bootstrap_pending') {
         up = true;
-        // Noted before anything is opened. Without the note a restart still refuses a ticket made before now, as
-        // made before the front started; one from a clock ahead of ours waits until its time has come.
-        used.set(data.n, data.i + LIFE + CLOCKS);
-        if (keepUsed() || data.i < Date.now()) result = await signIn(req.headers, data, state === 'ready');
+        if (note(data)) result = await signIn(req.headers, data, state === 'ready');
       }
     } catch (error) {
       log(`Paperclip did not answer: ${error.code || error.message}`);
@@ -262,11 +280,31 @@ function front({ target, limit, notice }) {
     return result === 'own' ? send(res, '/auth') : send(res, '/', result);
   }
 
+  // The door. Whatever is not a good message gets the same short answer.
+  async function takeMessage(req, res) {
+    let text = '';
+    // Longer than any message: read to its end, and not kept.
+    if (req.method === 'POST') for await (const part of req) if (text.length < 5000) text += part;
+    const { data, why = used.has(data?.n) ? 'used before' : undefined } = read(text, MEMORY, door.complete);
+    const refused = why || (!note(data) && 'its use cannot be noted');
+    if (refused) console.log(`[starter] memory door: refused: ${refused}`);
+    const said = refused ? { answer: 'refused' } : door.act(data, address);
+    res.writeHead(refused ? 403 : 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(said));
+  }
+
   // True when the request was for one of these addresses, and is answered here.
   const answer = (req, res) => {
     const back = /^\/_stackrun\/(state|back\.js)\/?(\?|$)/i.exec(req.url);
     if (back) {
       answerBack(req, res, back[1].toLowerCase());
+      return true;
+    }
+    if (/^\/_stackrun\/memory\/?(\?|$)/i.test(req.url)) {
+      takeMessage(req, res).catch((error) => {
+        console.log(`[starter] memory door: failed: ${error.code || error.name}`);
+        res.destroy();
+      });
       return true;
     }
     if (!/^\/_stackrun\/enter\/?(\?|$)/i.test(req.url)) return false;
@@ -279,17 +317,8 @@ function front({ target, limit, notice }) {
       return true;
     }
     const ticket = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1)).get('t') || '';
-    const now = Date.now();
-    let data;
-    if (!/^v1\.[\w-]{40,4000}$/.test(ticket)) refuse(res, 'not a ticket');
-    else if (!(data = open(hash, ticket))) refuse(res, 'not sealed for this app');
-    else if (typeof data.t !== 'string' || sha(data.t) !== hash) refuse(res, 'another owner token');
-    else if (!complete(data)) refuse(res, 'something is missing in it', data);
-    else if (now - data.i > LIFE + CLOCKS) refuse(res, 'too old', data);
-    else if (data.i - now > CLOCKS) refuse(res, 'from the future', data);
-    // Nothing from before a restart is taken, whether or not it was used.
-    else if (data.i < started) refuse(res, 'made before the front started', data);
-    else if (data.i <= unknown) refuse(res, 'what was used before is not known', data);
+    const { data, why } = read(ticket, ENTER, complete);
+    if (why) refuse(res, why, data);
     else {
       // One at a time, so that two tickets make one owner.
       queue = queue.then(() => enter(req, res, data)).catch((error) => {

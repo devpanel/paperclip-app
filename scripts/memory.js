@@ -8,7 +8,7 @@
 // this runs beside the looks.
 const crypto = require('crypto');
 const fs = require('fs');
-const { STATE, CHECK_EVERY, values } = require('./memory-state.js');
+const { STATE, CHECK_EVERY, NEWS, values, wanted } = require('./memory-state.js');
 const { commentStore, failure } = require('./memory-comments.js');
 const ownerKeys = require('./owner-key.js');
 
@@ -73,14 +73,15 @@ function sameAddress(a, b) {
   return plain(a) === plain(b);
 }
 
-// `every` is the pause between two looks and `cap` the longest wait after failures, in ms.
-function setup({ db, url, token, port, file, log = console.log, every = 30000, cap = 300000, now = Date.now }) {
+// `every` is the pause between two looks and `cap` the longest wait after failures, in ms. `door` is there for a memory
+// that came through the door: that is asked at every look, whatever failed before, because it is for an hour's trial.
+function setup({ db, url, token, door, port, file, log = console.log, every = 30000, cap = door ? every : 300000, now = Date.now }) {
   ({ url, token } = values(url, token));
   url = url.replace(/\/+$/, '');
   // Switched off on purpose; a missing value is not that, and then nothing is changed.
   const off = url === 'off';
   // Whether there is, or was, a memory: an app that never had one gets no file.
-  const kept = fs.existsSync(file) || (!off && Boolean(url || token));
+  const kept = Boolean(door) || fs.existsSync(file) || (!off && Boolean(url || token));
   let state = {};
   try { state = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nothing made yet */ }
   state.orgs ||= {};
@@ -124,6 +125,8 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
       method,
       headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
+      // The door has looked at its address, and not at where that sends the app on to.
+      redirect: door && who === 'Hindsight' ? 'manual' : 'follow',
       signal: AbortSignal.timeout(limit),
     }).catch((error) => { throw Object.assign(error, { who }); });
     const json = await answer.json().catch(() => null);
@@ -515,7 +518,8 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
 
   // The state, from what was found now, by the last check and by the tries that are waiting.
   function reading(found) {
-    if (off) return STATE.off;
+    // StackRun says that it is off when the app does, so not before it is.
+    if (off) return door && differences(found).length ? STATE.settingUp : STATE.off;
     const counted = found.companies.filter((company) => !switchedOffByOwner(found, company));
     if (found.owner && found.companies.length && !counted.length) return STATE.off;
     const groups = new Set(pluginLeft(found) ? counted : [...counted, 'plugin']);
@@ -533,6 +537,9 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
     if (checked) state.checkedAt = new Date(now()).toISOString();
     save();
   }
+
+  // The last check got no answer, or the token was refused: for a memory from the door the next look checks again.
+  const checkFailed = () => Boolean(door) && [...wrong.values()].some((why) => [STATE.unreachable, STATE.token].includes(why));
 
   // One look, and a run when something has to be repaired. Returns how long to wait until the next one.
   async function tick() {
@@ -566,7 +573,7 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
       if (!off) await askLimits(found);
       const repairs = due(found).length > 0;
       // What is repaired is checked at once, so that a new organization is "on" without waiting.
-      const check = repairs || checkDue();
+      const check = repairs || checkDue() || checkFailed();
       // A run can take minutes: what it is about to repair is said first.
       if (repairs) publish(reading(found), true);
       const see = check || unseen;
@@ -594,22 +601,21 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
 async function main() {
   const postgres = require('postgres');
   const sql = postgres(process.env.DATABASE_URL, { max: 1, connect_timeout: 10 });
-  const { tick, store } = setup({
-    db: paperclipDb(sql),
-    url: process.env.PAPERCLIP_MEMORY_URL,
-    token: process.env.PAPERCLIP_MEMORY_TOKEN,
-    port: process.env.PAPERCLIP_PORT,
-    file: '.memory.json',
-  });
-  const repeat = async (step) => {
-    for (;;) {
-      const pause = await step();
-      await new Promise((ok) => setTimeout(ok, pause));
+  const news = () => fs.existsSync(NEWS);
+  const untilNews = async (step) => {
+    while (!news()) {
+      const next = Date.now() + await step();
+      while (Date.now() < next && !news()) await new Promise((ok) => setTimeout(ok, 200));
     }
   };
-  // Side by side, so that storing many comments keeps no new organization waiting.
-  repeat(tick);
-  repeat(store);
+  for (;;) {
+    // Before the values are read, so that what the door writes meanwhile is seen next.
+    fs.rmSync(NEWS, { force: true });
+    const { tick, store } = setup({ db: paperclipDb(sql), ...wanted(), port: process.env.PAPERCLIP_PORT, file: '.memory.json' });
+    // Side by side, so that storing many comments keeps no new organization waiting. Both end before the next begins: they
+    // write the same file.
+    await Promise.all([untilNews(tick), untilNews(store)]);
+  }
 }
 
 if (require.main === module) main();

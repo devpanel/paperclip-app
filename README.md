@@ -147,6 +147,34 @@ To know when to open it, ask `https://<the app's address>/api/health` and read `
 
 While Paperclip is being installed or started, the answer is a page with status 503, not JSON: ask again later.
 
+### Give a running app its memory
+
+Such a program can also connect the running app to a Hindsight and take it off again, without a restart; what agents are doing goes on, and they have the memory from their next run. It sends `POST https://<the app's address>/_stackrun/memory` from its server. The body is one sealed message as `text/plain`, never as JSON: an app without this door hands it on to Paperclip, which writes the JSON it refuses into its log.
+
+A message is made as a ticket is, under another word: `seal(<the token's SHA-256>, message, undefined, 'stackrun memory v1')` in `scripts/enter.js`. It works once, within a minute, and one from before a restart of the app is refused: make a new one for each try. It holds:
+
+| Field | Value |
+|---|---|
+| `t` | the owner token |
+| `i` | the time it was made, in milliseconds |
+| `n` | 16 random bytes in base64url |
+| `a` | what to do: `connect`, or `off` to take the memory off |
+| `u` | to connect: the Hindsight's address, with `https://` |
+| `k` | to connect: the Hindsight's token |
+
+The answer is JSON and always has `answer`. It is not sealed and holds no token.
+
+| Status | `answer` | Meaning |
+|---|---|---|
+| 200 | `taken` | The app does it now. Sent again for the memory the app has already, it changes nothing |
+| 200 | `own setting` | The app has a memory, or `off`, in its own settings (see "Switch it on"). That wins, and nothing was changed |
+| 200 | `address refused` | Not `https`, a port, a number or a single word as the host, a host that ends in `.svc`, `.local` or `.internal`, or the app itself. An app whose own address is `localhost` takes any |
+| 403 | `refused` | Not a good message. The reason is in `.logs/paperclip.log`, on a line with `[starter] memory door:` |
+
+Any other answer does not come from the door. A page with 404 (`Cannot POST /_stackrun/memory`) means that the app has none: it is older, or has no `PAPERCLIP_OWNER_TOKEN_SHA256`. A page with 503 is such an app while Paperclip is not up. An app with a door answers also then.
+
+The address and the token are in `.paperclip/memory-door.json`, which only the app's own user can read and which is kept over a restart and a pause. A Hindsight given this way is asked every 30 seconds, however long it did not answer. Its state is in `/api/health` as for any other (see "Is it working").
+
 ## Pausing
 
 Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
@@ -235,4 +263,4 @@ DevPanel runs `.devpanel/custom_package_installer.sh` each time the container st
 - `scripts/front.js` answers on the app's address. It passes visitors on to Paperclip, or shows a page that says what is going on while Paperclip is not up.
 - `scripts/start.sh` installs Paperclip when needed and runs it on the next port. It connects to PostgreSQL with encryption, which DevPanel's database servers require; set `PGSSLMODE=disable` for a server without it.
 
-An app that has, or had, the two memory values also gets `scripts/memory.sh`. It waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.
+An app that has, or had, the two memory values, or was made with an owner token, also gets `scripts/memory.sh`. Without the values it waits for a memory to come through the door. Then it waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.

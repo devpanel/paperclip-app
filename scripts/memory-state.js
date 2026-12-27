@@ -2,6 +2,8 @@
 // What memory.js writes to .memory.json and front.js answers from it in /api/health. Anybody can call that address, so
 // only these words get out, never those of Paperclip or Hindsight.
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 // In this order: the first that is true for any organization is the state.
 const STATE = {
@@ -46,19 +48,38 @@ function values(url, token) {
   return { url: address, token: plain(token) };
 }
 
+// What came through the door of scripts/memory-door.js last: { url, token, door }, door being the message's own random
+// value, and url "off" when the memory was taken off. In Paperclip's folder, which is kept over a pause, and beside the
+// folders its agents work in.
+const DOOR = '.paperclip/memory-door.json';
+// The door puts this file there to have memory.js read the other one now.
+const NEWS = path.join(os.tmpdir(), 'memory-news');
+
+// The memory the app is to have. Its own settings win, "off" included.
+function wanted() {
+  const own = values(process.env.PAPERCLIP_MEMORY_URL, process.env.PAPERCLIP_MEMORY_TOKEN);
+  if (own.url || own.token) return own;
+  try { return JSON.parse(fs.readFileSync(DOOR, 'utf8')); } catch { return own; }
+}
+
 // Run by memory.sh before memory.js. A script that dies before its first write would leave no file, or an old "off",
 // and both read as "there is no memory" although the app has the values.
-function expect(file, typedUrl, typedToken) {
+function expect(file, typedUrl, typedToken, door) {
   const { url, token } = values(typedUrl, typedToken);
   if (url === 'off' || !(url || token)) return;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nothing made yet */ }
   if (saved.memory && saved.memory !== STATE.off && saved.memory !== STATE.missing) return;
-  const memory = url && token ? STATE.stale : STATE.missing;
-  fs.writeFileSync(`${file}.new`, JSON.stringify({ orgs: {}, ...saved, memory, checkedAt: null }), { mode: 0o600 });
+  const missing = !(url && token) && STATE.missing;
+  // One from the door comes to an app that is running and answers: it is said to have failed only when 15 minutes are over.
+  const [memory, checkedAt] = !missing && door ? [STATE.settingUp, new Date().toISOString()] : [missing || STATE.stale, null];
+  fs.writeFileSync(`${file}.new`, JSON.stringify({ orgs: {}, ...saved, memory, checkedAt }), { mode: 0o600 });
   fs.renameSync(`${file}.new`, file);
 }
 
-if (require.main === module) expect('.memory.json', process.env.PAPERCLIP_MEMORY_URL, process.env.PAPERCLIP_MEMORY_TOKEN);
+if (require.main === module) {
+  const { url, token, door } = wanted();
+  expect('.memory.json', url, token, door);
+}
 
-module.exports = { STATE, CHECK_EVERY, answer, values, expect };
+module.exports = { STATE, CHECK_EVERY, DOOR, NEWS, answer, values, wanted, expect };
