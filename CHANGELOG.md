@@ -10,7 +10,7 @@ By hand: nothing more than the usual update.
 
 New since 1.0.0:
 
-- StackRun, or another program that made the app, can connect the running app to a Hindsight and take it off again, without a restart (see "Give a running app its memory" in the README). An app that was not made that way stays as it was, and so does one with a memory in its own settings.
+- StackRun, or another program that made the app, can connect the running app to a Hindsight, take it off again, and ask how it stands, without a restart (see "Give a running app its memory" in the README). An app that was not made that way stays as it was, and so does one with a memory in its own settings.
 
 ## 1.0.0 (2026-12-28)
 

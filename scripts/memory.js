@@ -85,6 +85,7 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   let state = {};
   try { state = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nothing made yet */ }
   state.orgs ||= {};
+  state.rows ||= [];
   let saved = JSON.stringify(state);
   function save() {
     const now = JSON.stringify(state);
@@ -99,7 +100,7 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   let failures = 0;
   let idle = false;
 
-  // What the last check found wrong, by organization or "plugin".
+  // What the last check found wrong, by organization, "plugin", or "memory" while there is no organization.
   const wrong = new Map();
   let checkedAt = -Infinity;
   const checkDue = () => now() - checkedAt >= CHECK_EVERY;
@@ -141,8 +142,9 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   const paperclip = (method, path, body) => call('Paperclip', `http://127.0.0.1:${port}/api${path}`, key, method, body, 180000);
   const hindsight = (method, path, body) => call('Hindsight', `${url}${path}`, token, method, body, 20000);
 
-  // The bank is the one the plugin writes to with one memory per organization.
-  const bank = (company) => encodeURIComponent(`paperclip::${company}`);
+  // The bank is the one the plugin writes to with one memory per organization; Hindsight lists it under this name.
+  const row = (company) => `paperclip::${company}`;
+  const bank = (company) => encodeURIComponent(row(company));
   const address = (company) => `${url}/mcp/${bank(company)}/`;
 
   const comments = commentStore({
@@ -189,6 +191,8 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   let limited = new Map();
   async function askLimits(found) {
     limited = new Map();
+    wrong.delete('memory');
+    if (door && !found.companies.length) await askAlone();
     if (!found.owner) return;
     await Promise.all(found.companies.filter((company) => !waiting(company)).map(async (company) => {
       try {
@@ -200,6 +204,16 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
         fail(company, blame(error));
       }
     }));
+  }
+
+  // Without an organization nothing else is asked of Hindsight, and StackRun has to know whether the memory works.
+  async function askAlone() {
+    try {
+      await hindsight('GET', '/v1/default/banks?limit=1');
+    } catch (error) {
+      say(`could not ask Hindsight: ${reason(error)}`);
+      wrong.set('memory', blame(error));
+    }
   }
 
   async function install(plugin) {
@@ -410,7 +424,10 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   async function look() {
     const found = await db.read();
     if (!off) remember(found);
-    if (kept) comments.note(found, (company) => silenced(found, company));
+    if (kept) {
+      comments.note(found, (company) => silenced(found, company));
+      state.rows = found.companies.map(row);
+    }
     save();
     return found;
   }
@@ -522,7 +539,7 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
     if (off) return door && differences(found).length ? STATE.settingUp : STATE.off;
     const counted = found.companies.filter((company) => !switchedOffByOwner(found, company));
     if (found.owner && found.companies.length && !counted.length) return STATE.off;
-    const groups = new Set(pluginLeft(found) ? counted : [...counted, 'plugin']);
+    const groups = new Set(pluginLeft(found) ? [...counted, 'memory'] : [...counted, 'memory', 'plugin']);
     const reasons = new Set();
     for (const [group, { why }] of retry) if (groups.has(group)) reasons.add(why || STATE.settingUp);
     for (const [group, why] of wrong) if (groups.has(group)) reasons.add(why);
@@ -533,7 +550,7 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   // `checked` moves the time that is reported; a state that changes between two checks keeps it.
   function publish(memory, checked) {
     if (!kept) return;
-    state.memory = memory;
+    Object.assign(state, { memory, door });
     if (checked) state.checkedAt = new Date(now()).toISOString();
     save();
   }

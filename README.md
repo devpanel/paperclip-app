@@ -158,7 +158,7 @@ A message is made as a ticket is, under another word: `seal(<the token's SHA-256
 | `t` | the owner token |
 | `i` | the time it was made, in milliseconds |
 | `n` | 16 random bytes in base64url |
-| `a` | what to do: `connect`, or `off` to take the memory off |
+| `a` | what to do: `connect`, `off` to take the memory off, or `state` to ask how it stands |
 | `u` | to connect: the Hindsight's address, with `https://` |
 | `k` | to connect: the Hindsight's token |
 
@@ -167,11 +167,27 @@ The answer is JSON and always has `answer`. It is not sealed and holds no token.
 | Status | `answer` | Meaning |
 |---|---|---|
 | 200 | `taken` | The app does it now. Sent again for the memory the app has already, it changes nothing |
+| 200 | `state` | How the memory stands, in the fields below |
 | 200 | `own setting` | The app has a memory, or `off`, in its own settings (see "Switch it on"). That wins, and nothing was changed |
 | 200 | `address refused` | Not `https`, a port, a number or a single word as the host, a host that ends in `.svc`, `.local` or `.internal`, or the app itself. An app whose own address is `localhost` takes any |
 | 403 | `refused` | Not a good message. The reason is in `.logs/paperclip.log`, on a line with `[starter] memory door:` |
 
 Any other answer does not come from the door. A page with 404 (`Cannot POST /_stackrun/memory`) means that the app has none: it is older, or has no `PAPERCLIP_OWNER_TOKEN_SHA256`. A page with 503 is such an app while Paperclip is not up. An app with a door answers also then.
+
+What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"]}`:
+
+- `address` is the Hindsight the app was given, or `null` when it has none from the door.
+- `rows` are this app's rows in the Hindsight's list of banks, one for each organization, oldest first. Empty while there is no organization, no memory, or the app has not looked since the last message.
+- `memory` has the words of `/api/health`, and is never about the Hindsight the app had before:
+
+| `memory` | Meaning here |
+|---|---|
+| `on` | Connected, and it works |
+| `waiting for an organization` | It works, and begins with the first organization |
+| `setting up` | With an address: it is being connected. Without: it is being taken off, and agents may still have it |
+| `off` | Without an address: there is none, or it is off by now. With one: its owner switched it off inside Paperclip |
+| `failing: not reachable`, `failing: token refused` | The Hindsight does not answer, or does not take the token. When it does again, this changes by itself |
+| another `failing: ...` | See "Is it working" |
 
 The address and the token are in `.paperclip/memory-door.json`, which only the app's own user can read and which is kept over a restart and a pause. A Hindsight given this way is asked every 30 seconds, however long it did not answer. Its state is in `/api/health` as for any other (see "Is it working").
 
