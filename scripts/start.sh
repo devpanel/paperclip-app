@@ -21,12 +21,18 @@ want="$(sha256sum < package.json)"
 # npm reports success when the download of a package it calls optional failed, but Paperclip does not start without
 # sharp's: so load it, and install again when that fails.
 loads() { node -e 'require("sharp")'; }
+# The Paperclip that is in the folder. After an install that failed it is not the one package.json asks for.
+present() { node -p 'require("./node_modules/paperclipai/package.json").version' 2> /dev/null; }
 if [ "$(cat .installed 2>/dev/null)" != "$want" ] || ! loads 2> /dev/null; then
   rm -f .installed
-  npm install --no-save --no-audit --no-fund
-  loads
+  { npm install --no-save --no-audit --no-fund && loads; } || {
+    code=$?
+    echo "[starter] Paperclip $(node -p 'require("./package.json").dependencies.paperclipai') could not be installed. In the folder: $(present || echo none)"
+    exit "$code"
+  }
   echo "$want" > .installed
 fi
+echo "[starter] paperclip-app $(cat VERSION), Paperclip $(present). What changed: https://github.com/devpanel/paperclip-app/releases"
 export PORT=$PAPERCLIP_PORT
 # Agents' commands get Paperclip's environment: the memory's token is only for scripts/memory.js.
 unset PAPERCLIP_MEMORY_URL PAPERCLIP_MEMORY_TOKEN

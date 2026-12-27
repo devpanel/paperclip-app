@@ -1,5 +1,5 @@
 {
-  "name": "paperclip-starter",
+  "name": "paperclip-app",
   "private": true,
   "engines": { "node": ">=24.11.0" },
   "dependencies": { "paperclipai": "2026.1221.0", "postgres": "3.4.11" },
