@@ -120,10 +120,10 @@ Hindsight calls an AI for each comment it saves, and again for its own work on w
 An app gets new code only when you fetch it. In the code editor's terminal, in the app's folder:
 
 ```bash
-git pull
+git pull https://github.com/devpanel/paperclip-starter.git develop
 ```
 
-Then restart the app. If git says there is no remote to pull from, add this repository first: `git remote add origin <address>`, then `git pull origin main`.
+Then restart the app. `develop` is the branch apps are made from. The address is in the command because DevPanel can remove it from the app's git. If your app was made from your own copy of this repository, use that address and branch.
 
 ## An app that comes with its own memory and AI key
 
@@ -160,8 +160,26 @@ While Paperclip is being installed or started, the answer is a page with status 
 ## Pausing and updating
 
 - Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
+- Before you update Paperclip, copy the database. In the code editor's terminal, in the app's folder:
+
+  ```bash
+  git log -1 --format=%h   # the copy of this starter you have now; note it down
+  sudo apt-get update && sudo apt-get install -y postgresql-common
+  sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+  . scripts/env.sh
+  sudo apt-get install -y postgresql-client-$(psql "$DATABASE_URL" -Atc 'show server_version_num' | cut -c1-2)
+  pg_dump "$DATABASE_URL" -Fc -f .paperclip/before-update.dump
+  ```
+
+  The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
 - To update Paperclip, get a newer copy of this starter (see "An app that exists already") and restart the app. It installs the new version once, which takes a few minutes, and brings the database up to date by itself. From 2026.1214.0 to 2026.1221.0 a small app kept all its data and its agent went on working (tried on 2026-12-27).
-- Going back to an older Paperclip leaves the database as the newer one made it. From 2026.1221.0 back to 2026.1214.0 the same app still worked with all its data. No other versions were tried, so make a copy of the database first.
+- To go back, get the older copy of this starter with `git checkout <what you noted down>` and restart the app. The database stays as the newer Paperclip made it. From 2026.1221.0 back to 2026.1214.0 the same app still worked with all its data; no other versions were tried.
+- Should the older Paperclip not work with that database, put the copy back. What was made since the copy is lost. Run the four middle lines from above again, because a restart removes what they fetched, then these, and restart the app:
+
+  ```bash
+  pkill -f 'scripts/(run|memory|ai-key|owner-link)|bin/paperclipai'   # stops Paperclip until the restart
+  psql "$DATABASE_URL" -c 'drop owned by current_user' && pg_restore --no-owner -d "$DATABASE_URL" .paperclip/before-update.dump
+  ```
 - `overrides` in `package.json` gives Paperclip's agents Claude Code 2.1.328. From npm, Paperclip 2026.1221.0 comes with 2.1.257, and Claude Opus 5.5 needs 2.1.280 or newer. 2.1.328 is the version Paperclip's own build uses. When you update Paperclip, try it without this line first.
 - `postgres` in `package.json` is for this starter's own scripts. Paperclip has a copy too, but keeps it where they do not find it.
 

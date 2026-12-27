@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs scripts/memory.js once Paperclip is installed: it needs the "postgres" package that comes with it.
+# Runs scripts/memory.js once npm has installed what is in package.json: it needs the "postgres" package from there.
 cd "$APP_ROOT" || exit 1
 # With a memory beside the app its address comes from env.sh, and the next line has to see it.
 [ -n "$DP_HINDSIGHT_PORT" ] && . scripts/env.sh
