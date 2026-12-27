@@ -4,6 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const save = require('./save.js');
 
 // In this order: the first that is true for any organization is the state.
 const STATE = {
@@ -32,8 +33,10 @@ function answer(file) {
   }
   const memory = Object.values(STATE).includes(saved.memory) ? saved.memory : STATE.settingUp;
   const at = saved.checkedAt || null;
-  // Three checks missed, or none yet: the script is gone. What the app's own values say stays true without it.
-  const stale = memory !== STATE.off && memory !== STATE.missing && !(Date.now() - Date.parse(at) <= 3 * CHECK_EVERY);
+  // Three checks missed, or none yet: the script is gone. What the app's own values say stays true without it. A first
+  // look that is waited for from `since` on has as long.
+  const last = Math.max(Date.parse(at) || 0, saved.since || 0);
+  const stale = memory !== STATE.off && memory !== STATE.missing && Date.now() - last > 3 * CHECK_EVERY;
   return { memory: stale ? STATE.stale : memory, memoryCheckedAt: at };
 }
 
@@ -64,22 +67,23 @@ function wanted() {
 
 // Run by memory.sh before memory.js. A script that dies before its first write would leave no file, or an old "off",
 // and both read as "there is no memory" although the app has the values.
-function expect(file, typedUrl, typedToken, door) {
+// And by run.sh with `start`, before anything answers: what was found before a restart is not said of a memory from the
+// door until it was looked at again. When it was checked last stays as it is.
+function expect(file, typedUrl, typedToken, door, start) {
   const { url, token } = values(typedUrl, typedToken);
-  if (url === 'off' || !(url || token)) return;
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nothing made yet */ }
-  if (saved.memory && saved.memory !== STATE.off && saved.memory !== STATE.missing) return;
-  const missing = !(url && token) && STATE.missing;
+  const known = saved.memory && saved.memory !== STATE.off && saved.memory !== STATE.missing;
+  const again = known && door && start;
+  if (!again && (known || url === 'off' || !(url || token))) return;
   // One from the door comes to an app that is running and answers: it is said to have failed only when 15 minutes are over.
-  const [memory, checkedAt] = !missing && door ? [STATE.settingUp, new Date().toISOString()] : [missing || STATE.stale, null];
-  fs.writeFileSync(`${file}.new`, JSON.stringify({ orgs: {}, ...saved, memory, checkedAt }), { mode: 0o600 });
-  fs.renameSync(`${file}.new`, file);
+  const now = door ? { memory: STATE.settingUp, since: Date.now() } : { memory: url && token ? STATE.stale : STATE.missing, checkedAt: null };
+  save(file, { orgs: {}, ...saved, ...now });
 }
 
 if (require.main === module) {
   const { url, token, door } = wanted();
-  expect('.memory.json', url, token, door);
+  expect('.memory.json', url, token, door, process.argv[2] === 'start');
 }
 
 module.exports = { STATE, CHECK_EVERY, DOOR, NEWS, answer, values, wanted, expect };

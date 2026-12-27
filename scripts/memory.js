@@ -11,6 +11,7 @@ const fs = require('fs');
 const { STATE, CHECK_EVERY, NEWS, values, wanted } = require('./memory-state.js');
 const { commentStore, failure } = require('./memory-comments.js');
 const ownerKeys = require('./owner-key.js');
+const saveFile = require('./save.js');
 
 const PLUGIN = 'paperclip-plugin-hindsight';
 const PACKAGE = { packageName: '@vectorize-io/hindsight-paperclip', version: '0.4.2' };
@@ -20,7 +21,8 @@ const SECRET = 'Hindsight token';
 const KEY_NAME = 'starter: memory setup';
 const TOOLS = ['recall', 'retain'];
 // Asks for a small answer: Hindsight's default one was too long for an agent to read (seen on alpha).
-const INSTRUCTION = 'This connection is your memory of earlier work in this organization. At the start of every task, before you decide anything, call its recall tool once: put the subject of the task in query, and set max_tokens to 1024 and budget to low. Use what it returns: people already told you those things and expect you to know them. If the current task says otherwise, the task wins. If the call fails, say in your comment that you could not look in your memory, and carry on.';
+// An expired session is what Paperclip answers once after that Hindsight was started again (seen in 2026.1221.0).
+const INSTRUCTION = 'This connection is your memory of earlier work in this organization. At the start of every task, before you decide anything, call its recall tool once: put the subject of the task in query, and set max_tokens to 1024 and budget to low. Use what it returns: people already told you those things and expect you to know them. If the current task says otherwise, the task wins. If the call says that its session expired, make the same call once more. If it fails in another way, or again, say in your comment that you could not look in your memory, and carry on.';
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 // Number by number: "0.10.0" is newer than "0.4.2".
@@ -90,8 +92,7 @@ function setup({ db, url, token, door, port, file, log = console.log, every = 30
   function save() {
     const now = JSON.stringify(state);
     if (now === saved) return;
-    fs.writeFileSync(`${file}.new`, now, { mode: 0o600 });
-    fs.renameSync(`${file}.new`, file);
+    saveFile(file, state);
     saved = now;
   }
 

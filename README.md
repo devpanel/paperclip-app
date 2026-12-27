@@ -169,8 +169,10 @@ The answer is JSON and always has `answer`. It is not sealed and holds no token.
 | 200 | `taken` | The app does it now. Sent again for the memory the app has already, it changes nothing |
 | 200 | `state` | How the memory stands, in the fields below |
 | 200 | `own setting` | The app has a memory, or `off`, in its own settings (see "Switch it on"). That wins, and nothing was changed |
-| 200 | `address refused` | Not `https`, a port, a number or a single word as the host, a host that ends in `.svc`, `.local` or `.internal`, or the app itself. An app whose own address is `localhost` takes any |
+| 200 | `address refused` | Not `https`, a port, a number or a single word as the host, a host that ends in `.svc`, `.local`, `.internal` or `.localhost`, or the app itself. An app whose own address is `localhost` takes these. No app takes an address with a user, a password, a `?` or a `#` part |
 | 403 | `refused` | Not a good message. The reason is in `.logs/paperclip.log`, on a line with `[starter] memory door:` |
+
+`own setting` and `address refused` leave a line there too, without the address. A name that only a cluster knows can look like any other, as `kubernetes.default` does. It is taken, and nothing is sent there: over `https` the other side first has to show a certificate for that name.
 
 Any other answer does not come from the door. A page with 404 (`Cannot POST /_stackrun/memory`) means that the app has none: it is older, or has no `PAPERCLIP_OWNER_TOKEN_SHA256`. A page with 503 is such an app while Paperclip is not up. An app with a door answers also then.
 
@@ -184,9 +186,9 @@ What became of a message that was taken is asked with `state`, as in `{"answer":
 |---|---|
 | `on` | Connected, and it works |
 | `waiting for an organization` | It works, and begins with the first organization |
-| `setting up` | With an address: it is being connected. Without: it is being taken off, and agents may still have it |
+| `setting up` | With an address: it is being connected, or the app has started again and has not looked yet. Without: it is being taken off, and agents may still have it |
 | `off` | Without an address: there is none, or it is off by now. With one: its owner switched it off inside Paperclip |
-| `failing: not reachable`, `failing: token refused` | The Hindsight does not answer, or does not take the token. When it does again, this changes by itself |
+| `failing: not reachable`, `failing: token refused` | The Hindsight does not answer, or does not take the token. When it does again, this changes by itself. Until a new Hindsight has answered, agents keep the tools of the one before |
 | another `failing: ...` | See "Is it working" |
 
 The address and the token are in `.paperclip/memory-door.json`, which only the app's own user can read and which is kept over a restart and a pause. A Hindsight given this way is asked every 30 seconds, however long it did not answer. Its state is in `/api/health` as for any other (see "Is it working").
