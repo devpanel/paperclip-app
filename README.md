@@ -125,12 +125,10 @@ git pull https://github.com/devpanel/paperclip-starter.git $(git branch --show-c
 
 Then restart the app. The command fetches the branch the app was made from: `develop` gets a new version first, `main` once it is released. The address is in the command because DevPanel can remove it from the app's git. If your app was made from your own copy of this repository, use that address.
 
-## An app that comes with its own memory and AI key
+## An app that comes with its own AI key
 
-DevPanel can make this app with a Hindsight beside it, in the same pod (the neighbour), and with an AI key of its own. A Paperclip that StackRun starts can be made this way. Nothing has to be entered:
+DevPanel can make this app with an AI key of its own. A Paperclip that StackRun starts can be made this way. Nothing has to be entered:
 
-- **Memory.** The app has its `PAPERCLIP_MEMORY_TOKEN`, and uses `https://<the app's address>/_hindsight` as the address. Only what Paperclip needs is open there: `/v1/default/banks/` and `/mcp/`, only with the token, and `/health`, which says without one whether the memory runs. The owner link is not ready before the memory has answered once. Its database is in `.hindsight/` in the app's folder.
-- **Another memory, or none.** Set `PAPERCLIP_MEMORY_URL` to the other Hindsight's address and `PAPERCLIP_MEMORY_TOKEN` to its token, or set `PAPERCLIP_MEMORY_URL` to `off`, then press **Apply Configuration**. See "Give the agents a memory" above.
 - **AI key.** Each organization gets a connection named "Included with this app" as soon as it is made, so Paperclip's "Connect a model" has a key to offer: choose **Claude**, then `claude-haiku-5-5`, then **Connect**. The app makes this connection once for each organization (`scripts/ai-key.js`); if you delete it or switch it off, it does not come back. Agents without any connection work on the app's key too.
 - **The model.** Paperclip's own default is `claude-opus-5-5`, which would use up the key's limit much sooner. So an agent on this connection whose model is left at "Default" gets `claude-haiku-5-5`, within a second when you add it and within half a minute when another agent does. Another model that you choose for an agent stays.
 - **Your own AI key.** Connect it in Paperclip and select it for the agent: that agent then uses your key and your provider. Agents for which you do not select it stay on the app's key. A key you type into an agent's environment by hand also needs `ANTHROPIC_BASE_URL` there (`https://api.anthropic.com` for Anthropic itself), because otherwise the app's address for AI stays.
