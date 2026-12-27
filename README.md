@@ -167,16 +167,21 @@ At each start, `.logs/paperclip.log` gets a line that says which version runs, w
 | MINOR | 1.4.2 to 1.5.0 | It has a new ability or a new Paperclip |
 | PATCH | 1.4.2 to 1.4.3 | It has a fix |
 
-An app keeps its version until you fetch another one. But when DevPanel deploys the app again, it brings the newest code of the branch the app was made from (`develop` has a version first, `main` later), also over a version you went back to. **Apply Configuration**, a pause and a restart do not.
+An app keeps its version until you fetch another one. But when DevPanel deploys the app again, it brings the newest code of the branch the app was made from (`develop` has a version first, `main` later), also over a version you went back to. **Apply Configuration**, a pause and a restart do not. An app made from `main` that is on a version `main` does not have yet stays on it until `main` has it, if its files are still there: the deployment's `git pull` ends with "Need to specify how to reconcile divergent branches" and changes nothing.
+
+In DevPanel's console, on the page of the app:
+
+- To restart it: **Overview**, **Pause**, and once it is paused, **Unpause**.
+- To have it deployed again there is no button while it runs. **Danger Zone**, **Deactivate Application** deletes its database and usually its files too, with everything in Paperclip and the copy you make below; only then does its page have the steps that end with **Deploy Application**. So do not use it to update.
 
 ### Update to a version
 
 Everything here is typed in the code editor's terminal, in the app's folder.
 
-1. Copy the database. Do this before you have DevPanel deploy the app again, too:
+1. Note down the version you have, and copy the database. An app without the file `VERSION` has no number: note down what `git log -1 --format=%h` prints.
 
    ```bash
-   cat VERSION   # the version you have now; note it down. No such file: it is 0.9.0
+   cat VERSION 2> /dev/null || git log -1 --format=%h
    sudo apt-get update && sudo apt-get install -y postgresql-common
    sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
    . scripts/env.sh
@@ -191,7 +196,7 @@ Everything here is typed in the code editor's terminal, in the app's folder.
    git fetch https://github.com/devpanel/paperclip-app.git tag v1.0.0 && git reset --keep v1.0.0
    ```
 
-   The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing.
+   The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.
 3. Restart the app. A new Paperclip is installed once, which takes a few minutes, and brings the database up to date by itself. If it cannot be installed, the log has the reason and a line with the Paperclip that was asked for and the one that is in the folder. It is tried again by itself.
 
 From 2026.1214.0 to 2026.1221.0 a small app kept all its data and its agent went on working (tried on 2026-12-27).
@@ -200,7 +205,7 @@ If your app was made from your own copy of this repository, these commands would
 
 ### Go back to a version
 
-Fetch the version you had, and restart the app. An app from before 1.0.0 goes back to 0.9.0, which is what the last code from that time is called now:
+Fetch the version you had, and restart the app. An app from before 1.0.0 goes back to exactly the code it had with `git reset --keep <what you noted>`, without a fetch. If you noted nothing, 0.9.0 is the last code from that time:
 
 ```bash
 git fetch https://github.com/devpanel/paperclip-app.git tag v0.9.0 && git reset --keep v0.9.0
