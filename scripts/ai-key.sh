@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs scripts/ai-key.js once Paperclip is installed: it needs the "postgres" package that comes with it.
+# Runs scripts/ai-key.js once npm has installed what is in package.json: it needs the "postgres" package from there.
 cd "$APP_ROOT" || exit 1
 # Asked every 5 s: chosen, not measured.
 until [ -f .installed ]; do sleep 5; done

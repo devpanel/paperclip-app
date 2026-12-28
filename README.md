@@ -117,13 +117,13 @@ Hindsight calls an AI for each comment it saves, and again for its own work on w
 
 ### An app that exists already
 
-An app gets new code only when you fetch it. In the code editor's terminal, in the app's folder:
+An app gets new code when you fetch it, and when DevPanel deploys the app again: a deployment fetches the app's branch by itself. **Apply Configuration**, a pause and a restart do not. To fetch it, in the code editor's terminal, in the app's folder:
 
 ```bash
-git pull
+git pull https://github.com/devpanel/paperclip-starter.git $(git branch --show-current)
 ```
 
-Then restart the app. If git says there is no remote to pull from, add this repository first: `git remote add origin <address>`, then `git pull origin main`.
+Then restart the app. The command fetches the branch the app was made from: `develop` gets a new version first, `main` once it is released. The address is in the command because DevPanel can remove it from the app's git. If your app was made from your own copy of this repository, use that address.
 
 ## An app that comes with its own memory and AI key
 
@@ -135,6 +135,7 @@ DevPanel can make this app with a Hindsight beside it, in the same pod (the neig
 - **The model.** Paperclip's own default is `claude-opus-5-5`, which would use up the key's limit much sooner. So an agent on this connection whose model is left at "Default" gets `claude-haiku-5-5`, within a second when you add it and within half a minute when another agent does. Another model that you choose for an agent stays.
 - **Your own AI key.** Connect it in Paperclip and select it for the agent: that agent then uses your key and your provider. Agents for which you do not select it stay on the app's key. A key you type into an agent's environment by hand also needs `ANTHROPIC_BASE_URL` there (`https://api.anthropic.com` for Anthropic itself), because otherwise the app's address for AI stays.
 - **A new key for the app.** Change `DP_AI_VIRTUAL_KEY` in the app's settings and press **Apply Configuration**: it goes into the same connection. A new `DP_AI_BASE_URL` gives a new connection, which you then select for the agents that are there.
+- **Subscriptions only.** In an organization's settings, **AI billing policy** can be set to **Subscription only**. The app's key counts as a paid key, so agents on it stop working until you allow API keys there again. The memory goes on.
 - **Your own key for the whole app.** When the app's settings have any of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK` or `CLAUDE_CODE_USE_VERTEX`, the app's key is not used at all, and no connection is made. One that was made before stays until you delete it.
 
 ## Creating it from another program
@@ -159,8 +160,28 @@ While Paperclip is being installed or started, the answer is a page with status 
 ## Pausing and updating
 
 - Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
-- To update Paperclip, change its version in `package.json` and restart the app. It installs again, once.
-- `overrides` in `package.json` gives Paperclip's agents Claude Code 2.1.328. From npm, Paperclip 2026.1214.0 comes with 2.1.257, which refuses Claude Opus 5.5 and other newer models. 2.1.328 is the version Paperclip's own build uses. When you update Paperclip, try it without this line first.
+- Before you update Paperclip, or deploy the app again, copy the database. In the code editor's terminal, in the app's folder:
+
+  ```bash
+  git log -1 --format=%h   # the copy of this starter you have now; note it down
+  sudo apt-get update && sudo apt-get install -y postgresql-common
+  sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+  . scripts/env.sh
+  sudo apt-get install -y postgresql-client-$(psql "$DATABASE_URL" -Atc 'show server_version_num' | cut -c1-2)
+  pg_dump "$DATABASE_URL" -Fc -f .paperclip/before-update.dump
+  ```
+
+  The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
+- To update Paperclip, get a newer copy of this starter (see "An app that exists already") and restart the app. It installs the new version once, which takes a few minutes, and brings the database up to date by itself. From 2026.1214.0 to 2026.1221.0 a small app kept all its data and its agent went on working (tried on 2026-12-27).
+- To go back, get the older copy of this starter with `git checkout <what you noted down>` and restart the app. The database stays as the newer Paperclip made it. From 2026.1221.0 back to 2026.1214.0 the same app still worked with all its data; no other versions were tried.
+- Should the older Paperclip not work with that database, put the copy back. What was made since the copy is lost. Run the four middle lines from above again, because a restart removes what they fetched, then these, and restart the app:
+
+  ```bash
+  pkill -f 'scripts/(run|memory|ai-key|owner-link)|bin/paperclipai'   # stops Paperclip until the restart
+  psql "$DATABASE_URL" -c 'drop owned by current_user' && pg_restore --no-owner --single-transaction -d "$DATABASE_URL" .paperclip/before-update.dump
+  ```
+- `overrides` in `package.json` gives Paperclip's agents Claude Code 2.1.328. From npm, Paperclip 2026.1221.0 comes with 2.1.257, and Claude Opus 5.5 needs 2.1.280 or newer. 2.1.328 is the version Paperclip's own build uses. When you update Paperclip, try it without this line first.
+- `postgres` in `package.json` is for this starter's own scripts. Paperclip has a copy too, but keeps it where they do not find it.
 
 ## How it starts
 
