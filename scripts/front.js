@@ -12,7 +12,7 @@ const { NEWS } = require('./ai-key.js');
 const PORT = Number(process.env.PORT) || 3000;
 const target = { host: '127.0.0.1', port: PORT + 1 };
 // As has_team in scripts/run-lib.sh.
-const team = process.env.PAPERCLIP_TEAM_DIR && process.env.PAPERCLIP_OWNER_TOKEN_SHA256 ? teamOf(target) : null;
+const team = process.env.PAPERCLIP_TEAM_DIR && process.env.PAPERCLIP_OWNER_TOKEN_SHA256 ? teamOf(target, sendNotice) : null;
 
 function notice() {
   if (!process.env.PGHOST) {

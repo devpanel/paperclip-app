@@ -1,9 +1,9 @@
 'use strict';
 // The front's part of a team from a folder, which scripts/team-load.js loads: nobody comes in before it is whole, the
 // first person with a ticket gets it, and then its agents are set going. How it stands is said to the program beside this
-// one: GET /_stackrun/team.
+// one: GET /_stackrun/team. The page for an AI key of the owner's own is scripts/own-key.js.
 const actAs = require('./act-as.js');
-const { NAME: INCLUDED } = require('./ai-key.js');
+const ownKey = require('./own-key.js');
 const { connect } = require('./team-db.js');
 
 // Paperclip asks the AI one short question for each agent before it lets them work: five took 5 s. A person waits this long
@@ -12,11 +12,12 @@ const WAIT = 10000;
 // What was refused is asked again after a minute, to spare the AI. Where Paperclip goes on asking by itself it is only
 // looked at.
 const AGAIN = 60000;
+const STUCK = 30000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const log = (line) => console.log(`[starter] team: ${line}`);
 
-// target: where Paperclip listens.
-module.exports = function team(target) {
+// target: where Paperclip listens. notice: front.js's own page.
+module.exports = function team(target, notice) {
   let connected;
   // Not before it is asked for: npm may still be bringing the package that it needs.
   const db = () => { connected ??= connect(); return connected; };
@@ -30,6 +31,9 @@ module.exports = function team(target) {
     return whole;
   }
 
+  const as = (person, name, work) => actAs({ db: db(), name, port: target.port }, person, work);
+  const begin = (tasks) => async (ask) => { for (const task of tasks) await ask('PATCH', `issues/${task}`, { status: 'todo' }); };
+
   // One look at the agents that are off. Answers after how long to look again, 0 when there are none. `off`: some were seen;
   // `late`: and waited for in vain.
   let off = false;
@@ -37,11 +41,10 @@ module.exports = function team(target) {
   async function look() {
     if (!(await loaded())) return AGAIN;
     const { owner, agents } = await db().asleep();
-    const does = (work) => actAs({ db: db(), name: 'team start', port: target.port }, owner, work);
     if (!agents.length) {
       // What was written to them meanwhile started nobody, and Paperclip does not come back to it.
       const wishes = off ? await db().wishes() : [];
-      if (wishes.length) await does(async (ask) => { for (const task of wishes) await ask('PATCH', `issues/${task}`, { status: 'todo' }); });
+      if (wishes.length) await as(owner, 'team start', begin(wishes));
       if (off) log('the agents are ready');
       off = false;
       late = false;
@@ -49,7 +52,7 @@ module.exports = function team(target) {
     }
     off = true;
     const calls = agents.filter((agent) => agent.call);
-    if (calls.length) await does(async (ask) => { for (const { id, call } of calls) await ask('POST', `agents/${id}/${call}`, {}); });
+    if (calls.length) await as(owner, 'team start', async (ask) => { for (const { id, call } of calls) await ask('POST', `agents/${id}/${call}`, {}); });
     let now;
     for (let left = WAIT; left > 0; left -= 250) {
       await sleep(250);
@@ -77,15 +80,27 @@ module.exports = function team(target) {
   };
   start();
 
+  async function free() {
+    const tasks = await loaded() ? await db().stuck() : [];
+    if (!tasks.length) return;
+    await as((await db().owner()).id, 'team free', begin(tasks));
+    log(`${tasks.length} task${tasks.length > 1 ? 's go' : ' goes'} on that Paperclip had refused too early`);
+  }
+  const watch = () => setTimeout(() => free().catch((error) => log(`could not look for tasks that are stuck: ${error.code || error.message}`)).then(watch), STUCK);
+  watch();
+
   // There is a team when whoever asks this front from outside hears so too: Paperclip is up, and its owner is in or can come.
   async function stands() {
     const health = await fetch(`http://127.0.0.1:${target.port - 1}/api/health`, { signal: AbortSignal.timeout(5000) });
     if (!['stored', 'owned'].includes((await health.json()).ownerInvite)) return { loaded: false, key: 'included', trouble: null };
-    return { loaded: true, key: await db().ownKey(INCLUDED) ? 'own' : 'included', trouble: late ? 'not started' : null };
+    const { own, trouble } = await ownKey.state(db());
+    return { loaded: true, key: own ? 'own' : 'included', trouble: late ? 'not started' : trouble };
   }
 
-  // True when the request was for this address. Everybody but a program in the same pod gets nothing.
+  // True when the request was for one of the two addresses. How the team stands is said to a program in the same pod only.
+  const keyPage = ownKey.page({ db, port: target.port, changed: start, notice });
   function answer(req, res) {
+    if (keyPage(req, res)) return true;
     if (!/^\/_stackrun\/team\/?(\?|$)/i.test(req.url)) return false;
     if (req.method !== 'GET' || req.socket.remoteAddress !== '127.0.0.1' || req.headers['x-forwarded-for'] !== undefined) {
       res.writeHead(404).end();
@@ -98,8 +113,10 @@ module.exports = function team(target) {
     return true;
   }
 
-  // Where a person goes who has come in: the open task, with the agents awake.
-  async function open() {
+  // Where a person goes who has come in: the open task, with the agents awake. Or the page for a key, `what` = 'key': that
+  // one is also for when the agents do not wake.
+  async function open(what) {
+    if (what === 'key') return ownKey.PATH;
     await start();
     return db().place().catch(() => '/');
   }

@@ -45,11 +45,17 @@ const queries = (sql) => ({
     });
   },
 
+  // Whose Paperclip this is, and since when.
+  async owner() {
+    const [owner] = await sql`select r.user_id as id, r.created_at as since from instance_user_roles r join "user" u on u.id = r.user_id
+      where r.role = 'instance_admin' and u.email <> ${LOADER} order by r.created_at limit 1`;
+    return owner;
+  },
+
   // The owner, and those of the team's agents that do not work yet: `call` is what each needs, if anything, and `failed`
   // says that it was tried before. What the owner adds is younger than their role, and an agent they pause has another reason.
   async asleep() {
-    const [owner] = await sql`select r.user_id as id, r.created_at as since from instance_user_roles r join "user" u on u.id = r.user_id
-      where r.role = 'instance_admin' and u.email <> ${LOADER} order by r.created_at limit 1`;
+    const owner = await this.owner();
     if (!owner) return { agents: [] };
     const agents = await sql`select id, case when pause_reason = 'import' then 'resume' when lifecycle_operation->>'retryRequired' = 'true' then 'lifecycle/retry' end as call,
         coalesce(lifecycle_operation ?| array['retryRequired', 'verificationFailures'], false) as failed
@@ -65,6 +71,16 @@ const queries = (sql) => ({
     return tasks.map((task) => task.id);
   },
 
+  // Tasks that wait for nothing any more. Paperclip wakes such a task when the last one it waits for is done, refuses that run
+  // when the helper's has not quite ended, and may then leave the task for more than ten minutes (2026.1221.0).
+  async stuck() {
+    const tasks = await sql`select id from issues i where status = 'blocked' and assignee_agent_id is not null
+      and not exists (select 1 from issue_relations r join issues b on b.id = r.issue_id where r.related_issue_id = i.id and r.type = 'blocks' and b.status <> 'done')
+      and (select error = 'Issue is blocked by unresolved blockers' and finished_at < now() - interval '20 seconds'
+        from heartbeat_runs where context_snapshot->>'issueId' = i.id::text order by created_at desc limit 1)`;
+    return tasks.map((task) => task.id);
+  },
+
   // The page of the open task: the first that is not done, else the first of all.
   async place() {
     const [task] = await sql`select c.issue_prefix as company, i.identifier as name from issues i join companies c on c.id = i.company_id
@@ -72,10 +88,17 @@ const queries = (sql) => ({
     return task ? `/${task.company}/issues/${task.name}` : '/';
   },
 
-  // Whether agents work on another connection than this one, the app's own.
+  // The name of a connection that agents work on and that is not this one, the app's own.
   async ownKey(included) {
-    return (await sql`select 1 from agents a join tool_connections c on c.id::text = a.runtime_config->'aiConnection'->>'connectionId'
-      where a.status <> 'terminated' and c.name <> ${included}`).length > 0;
+    const [own] = await sql`select c.name from agents a join tool_connections c on c.id::text = a.runtime_config->'aiConnection'->>'connectionId'
+      where a.status <> 'terminated' and c.name <> ${included} limit 1`;
+    return own?.name ?? null;
+  },
+
+  // How the last run ended that began after this time (ms).
+  async lastRun(since) {
+    const [run] = await sql`select error from heartbeat_runs where status in ('succeeded', 'failed') and started_at > ${new Date(since)} order by finished_at desc limit 1`;
+    return run;
   },
 
   // Paperclip goes on by itself with what was open when it stopped, or waits for ever for a run that was killed. The tasks

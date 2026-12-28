@@ -282,7 +282,7 @@ function front({ target, limit, notice, team }) {
       return notice(res, up ? OPENING : undefined);
     }
     keep(data);
-    return result === 'own' ? send(res, '/auth') : send(res, team ? await team.open() : '/', result);
+    return result === 'own' ? send(res, '/auth') : send(res, team ? await team.open(data.g) : '/', result);
   }
 
   // The door. Whatever is not a good message gets the same short answer.
