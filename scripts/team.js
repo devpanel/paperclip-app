@@ -49,8 +49,10 @@ module.exports = function team(target, notice) {
   const as = (person, name, work) => actAs({ db: db(), name, port: target.port }, person, work);
   const begin = (tasks) => async (ask) => { for (const task of tasks) await ask('PATCH', `issues/${task}`, { status: 'todo' }); };
 
-  // Who is off. `off`: how many were it at the last look.
+  // Who is off. `off`: how many were it at the last look. `idle`: the leading agent, to whom a person writes, is one of
+  // them, and was waited for in vain. Without one of the others the team works.
   let off = 0;
+  let idle = false;
   async function look() {
     const { owner, agents } = await db().asleep();
     if (agents.length < off) {
@@ -60,10 +62,11 @@ module.exports = function team(target, notice) {
       if (!agents.length) log('the agents are ready');
     }
     off = agents.length;
+    if (!agents.some((agent) => agent.leads)) idle = false;
     return { owner, agents };
   }
   // Sets those going that are off, the leading one last. Answers after how long to do it again, 0 when nobody is off.
-  // `late`: they were waited for in vain.
+  // `late`: some were waited for in vain.
   let late = false;
   async function wake() {
     if (!(await loaded())) return AGAIN;
@@ -85,6 +88,7 @@ module.exports = function team(target, notice) {
     }
     if (now.agents.length && !late) log('the AI did not answer the first question of each agent, it is asked again until it does');
     late = now.agents.length > 0;
+    idle = now.agents.some((agent) => agent.leads);
     if (!late) return 0;
     return now.agents.some((agent) => agent.call) ? AGAIN : LEAD;
   }
@@ -118,7 +122,7 @@ module.exports = function team(target, notice) {
     const health = await fetch(`http://127.0.0.1:${target.port - 1}/api/health`, { signal: AbortSignal.timeout(5000) }); // chosen, not measured
     if (!['stored', 'owned'].includes((await health.json()).ownerInvite)) return { loaded: false, key: 'included', trouble: null };
     const { own, trouble } = await ownKey.state(db());
-    return { loaded: true, key: own ? 'own' : 'included', trouble: late ? 'not started' : trouble };
+    return { loaded: true, key: own ? 'own' : 'included', trouble: idle ? 'not started' : trouble };
   }
 
   // True when the request was for one of the two addresses. How the team stands is said to a program in the same pod only.
