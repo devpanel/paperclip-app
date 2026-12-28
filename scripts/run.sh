@@ -20,6 +20,7 @@ if uses_app_key; then
   (while true; do bash scripts/ai-key.sh; echo "[starter] the AI key's setup stopped, again in 30 s"; sleep 30; done) &
 fi
 if has_team; then
+  # The 30 s are chosen, not measured.
   (until bash scripts/team.sh; do echo "[starter] team: tried again in 30 s"; sleep 30; done) &
 fi
 # Paperclip can run for weeks without a restart, so the log is also kept small while it runs.

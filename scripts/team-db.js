@@ -29,7 +29,8 @@ const queries = (sql) => ({
     return (await sql`select 1 from invites where token_hash = ${tokenHash} and accepted_at is null`).length > 0;
   },
 
-  // An invitation for the technical user: only the owner of a Paperclip can make a company in it.
+  // An invitation for the technical user: only the owner of a Paperclip can make a company in it. It is used at once: the
+  // 10 minutes are chosen, not measured.
   async invite(tokenHash) {
     await sql`insert into invites (invite_type, token_hash, allowed_join_types, expires_at, invited_by_user_id)
       values ('bootstrap_ceo', ${tokenHash}, 'human', now() + interval '10 minutes', 'system')`;
@@ -75,7 +76,8 @@ const queries = (sql) => ({
   },
 
   // Tasks that wait for nothing any more. Paperclip wakes such a task when the last one it waits for is done, refuses that run
-  // when the helper's has not quite ended, and may then leave the task for more than ten minutes (2026.1221.0).
+  // when the helper's has not quite ended, and may then leave the task for more than ten minutes (2026.1221.0). The 20 s
+  // are chosen, not measured.
   async stuck() {
     const tasks = await sql`select id from issues i where status = 'blocked' and assignee_agent_id is not null
       and not exists (select 1 from issue_relations r join issues b on b.id = r.issue_id where r.related_issue_id = i.id and r.type = 'blocks' and b.status <> 'done')
@@ -133,7 +135,7 @@ const queries = (sql) => ({
   end: () => sql.end({ timeout: 5 }),
 });
 
-// Its connection to the shared database server is closed while there is nothing to ask.
+// Its connection to the shared database server is closed while there is nothing to ask. Both times are chosen, not measured.
 const connect = () => queries(require('postgres')(process.env.DATABASE_URL, { max: 1, connect_timeout: 10, idle_timeout: 5 }));
 
 async function main() {

@@ -11,7 +11,7 @@ module.exports = async function actAs({ db, name, port }, person, work) {
       method,
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(60000), // chosen, not measured
     });
     const json = await answer.json().catch(() => null);
     if (!answer.ok) throw Object.assign(new Error(`${method} ${where.split('/')[0]}: Paperclip answered ${answer.status} ${json?.error ?? ''}`), { status: answer.status, json });
