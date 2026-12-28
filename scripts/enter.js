@@ -22,6 +22,8 @@ const KEPT = '.paperclip/entered.json';
 const USED = '.paperclip/used.json';
 const SCRIPT = fs.readFileSync(path.join(__dirname, 'back.js'));
 const LINE = Buffer.from('<script src="/_stackrun/back.js" defer></script>\n');
+// Paperclip's page is empty until its program of some 7 MB has begun. For a team it says until then what happens.
+const MEANWHILE = Buffer.from('<style>#root:empty::before{content:"Opening your AI team...";display:block;padding:38vh 1rem 0;text-align:center;font:18px/1.5 system-ui,sans-serif}</style>\n');
 
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -115,10 +117,10 @@ function answerBack(req, res, name) {
 const opensPage = (req) => req.method === 'GET' && /text\/html/.test(req.headers.accept) && !/^\/+api([/?]|$)/i.test(req.url)
   && !/^(i?frame|embed|object)$/.test(req.headers['sec-fetch-dest']) && kept() !== null;
 
-// The page with that script before its last </body>, every other byte as it was.
-function putScript(body) {
+// The page with that script before its last </body>, every other byte as it was. team: with the words above too.
+function putScript(body, team) {
   const at = body.toString('latin1').toLowerCase().lastIndexOf('</body>');
-  return at < 0 ? body : Buffer.concat([body.subarray(0, at), LINE, body.subarray(at)]);
+  return at < 0 ? body : Buffer.concat([body.subarray(0, at), ...(team ? [MEANWHILE] : []), LINE, body.subarray(at)]);
 }
 
 // target: where Paperclip listens. limit: how long one call to it may take, in ms. notice: front.js's own page. team: what
@@ -333,7 +335,7 @@ function front({ target, limit, notice, team }) {
     }
     return true;
   };
-  return Object.assign(answer, { opensPage, putScript });
+  return Object.assign(answer, { opensPage, putScript: (body) => putScript(body, team) });
 }
 
 module.exports = { keyFrom, seal, open, password, front };
