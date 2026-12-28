@@ -2,7 +2,7 @@
 // The way in from StackRun, without a password: GET /_stackrun/enter?t=<ticket>, and the script that leads back there:
 // GET /_stackrun/state and /_stackrun/back.js. Only for an app made with an owner token. StackRun has the token, the app
 // only its SHA-256, so the app's own settings are not enough to make a ticket: the token itself has to be inside.
-// No line the starter logs holds anything of a ticket, an email or a password. Paperclip's own log is not ours: it names
+// No line our scripts log holds anything of a ticket, an email or a password. Paperclip's own log is not ours: it names
 // the email of a request it refuses.
 const crypto = require('crypto');
 const fs = require('fs');

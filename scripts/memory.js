@@ -354,7 +354,7 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
       if (!sameAddress(c.config?.url, address(company))) {
         change(`point the connection ${c.id} at the new address for ${company}`, { config: { ...c.config, url: address(company) } });
       }
-      // An instruction that is still the one written here is replaced by the starter's newer text.
+      // An instruction that is still the one written here is replaced by this version's newer text.
       const text = c.agent_instructions?.text;
       if (text && text !== INSTRUCTION && sha256(text) === org.instruction) {
         change(`replace the instruction of the connection ${c.id} for ${company}`, { agentInstructions: { ...c.agent_instructions, text: INSTRUCTION } });

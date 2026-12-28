@@ -6,12 +6,7 @@ export TRUST_PROXY=1
 # Only $APP_ROOT is kept when the app is paused, so Paperclip's home is in it.
 export PAPERCLIP_HOME="$APP_ROOT/.paperclip"
 export PAPERCLIP_PUBLIC_URL="${PAPERCLIP_PUBLIC_URL:-https://$DP_HOSTNAME}"
-# An app with a memory beside it (DP_HINDSIGHT_PORT) reaches it through its own address: Paperclip, set up as public,
-# refuses a private one. An address somebody has set, "off" too, stays.
-if [ -n "$DP_HINDSIGHT_PORT" ] && [ -n "$PAPERCLIP_MEMORY_TOKEN" ] && [ -z "$PAPERCLIP_MEMORY_URL" ]; then
-  export PAPERCLIP_MEMORY_URL="https://$DP_HOSTNAME/_hindsight"
-fi
-# Such an address is often written with the /v1 that Claude adds itself.
+# DP_AI_BASE_URL is often written with the /v1 that Claude adds itself.
 if [ -n "$DP_AI_BASE_URL" ]; then
   DP_AI_BASE_URL="$(printf %s "$DP_AI_BASE_URL" | sed -E 's#(/v1)?/*[[:space:]]*$##')"
   export DP_AI_BASE_URL

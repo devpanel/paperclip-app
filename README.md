@@ -1,6 +1,8 @@
-# Paperclip starter for DevPanel
+# paperclip-app: Paperclip for DevPanel
 
 Runs [Paperclip](https://github.com/paperclipai/paperclip) as a DevPanel Node.js app. From creating the app to being its owner takes about 5 to 15 minutes, most of it waiting.
+
+The number of this version is in [VERSION](VERSION). What each version brought is on the [releases page](https://github.com/devpanel/paperclip-app/releases), and how an app goes to one and back is under [Versions and updates](#versions-and-updates).
 
 ## Set it up
 
@@ -27,7 +29,7 @@ The link works once, for 72 hours. Whoever opens it first becomes the owner, so 
 | "Paperclip is being installed" for more than 20 minutes | Read the end of `.logs/paperclip.log` in the editor |
 | "Paperclip cannot start" | Read the end of `.logs/paperclip.log` in the editor. It is tried again after a wait that grows from 10 s to 5 minutes; restart the app to try at once |
 | There is no `owner-link.txt` | Wait a minute after Paperclip shows up. If Paperclip already has an owner, none is made. If the editor opens without a password, none is made either, because anyone could read it |
-| System plugins shows "Package root not found" | The plugin was installed by an older copy of this starter, which did not keep plugins. Press **Uninstall** next to it and install it again; its settings are still there |
+| System plugins shows "Package root not found" | The plugin was installed by an older version of this app, which did not keep plugins. Press **Uninstall** next to it and install it again; its settings are still there |
 | The owner link has expired | In the editor's terminal run `bash scripts/owner-link.sh`. It makes a new link and the old one stops working |
 
 ## Give the agents a memory (Hindsight)
@@ -48,7 +50,7 @@ You need a running Hindsight app in DevPanel. There is nothing to set up inside 
 | `PAPERCLIP_MEMORY_TOKEN` | its token: in the Hindsight project under **Secret Managers**, `HINDSIGHT_API_TENANT_API_KEY` |
 
 1. In this Paperclip's project in DevPanel open **Secret Managers** and add a set with the two names and values. An app reads one set only: if it already has one, add the two to that set and keep what is in it. A Paperclip that StackRun hands out has one, named after the app's id; without it nobody gets in from StackRun any more.
-2. Choose the set as **Secret Manager** when you create the application. For an application that exists, choose it on its configuration page and press **Apply Configuration** (see "An app that exists already" first).
+2. Choose the set as **Secret Manager** when you create the application. For an application that exists, choose it on its configuration page and press **Apply Configuration** (an app without the file `VERSION` is updated first, see [Versions and updates](#versions-and-updates)).
 3. Become the owner and make your organization. Its memory is on within a minute. A new organization later gets its own the same way.
 
 ### What you will see
@@ -72,7 +74,7 @@ These stay as you leave them, also after a restart and an update:
 
 These are put back within a minute: the address and the token in the plugin and in the connections, one memory for each organization (**Bank Granularity**), that the secret **Memory** signs in with is switched on (**Hindsight token**, unless you had connected it by hand before), and that Hindsight offers agents `recall` and `retain` only, never the tools that delete.
 
-A newer copy of this starter upgrades the plugin, and replaces the instruction if you did not edit it.
+A newer version of this app upgrades the plugin, and replaces the instruction if you did not edit it.
 
 ### Switch it off
 
@@ -115,22 +117,10 @@ When memory comes on, the newest 200 comments of each organization that were wri
 
 Hindsight calls an AI for each comment it saves, and again for its own work on what it saved. Its app's AI key pays for that. The comments from before count too: up to 200 for each organization.
 
-### An app that exists already
+## An app that comes with its own AI key
 
-An app gets new code when you fetch it, and when DevPanel deploys the app again: a deployment fetches the app's branch by itself. **Apply Configuration**, a pause and a restart do not. To fetch it, in the code editor's terminal, in the app's folder:
+DevPanel can make this app with an AI key of its own. A Paperclip that StackRun starts can be made this way. Nothing has to be entered:
 
-```bash
-git pull https://github.com/devpanel/paperclip-starter.git $(git branch --show-current)
-```
-
-Then restart the app. The command fetches the branch the app was made from: `develop` gets a new version first, `main` once it is released. The address is in the command because DevPanel can remove it from the app's git. If your app was made from your own copy of this repository, use that address.
-
-## An app that comes with its own memory and AI key
-
-DevPanel can make this app with a Hindsight beside it, in the same pod (the neighbour), and with an AI key of its own. A Paperclip that StackRun starts can be made this way. Nothing has to be entered:
-
-- **Memory.** The app has its `PAPERCLIP_MEMORY_TOKEN`, and uses `https://<the app's address>/_hindsight` as the address. Only what Paperclip needs is open there: `/v1/default/banks/` and `/mcp/`, only with the token, and `/health`, which says without one whether the memory runs. The owner link is not ready before the memory has answered once. Its database is in `.hindsight/` in the app's folder.
-- **Another memory, or none.** Set `PAPERCLIP_MEMORY_URL` to the other Hindsight's address and `PAPERCLIP_MEMORY_TOKEN` to its token, or set `PAPERCLIP_MEMORY_URL` to `off`, then press **Apply Configuration**. See "Give the agents a memory" above.
 - **AI key.** Each organization gets a connection named "Included with this app" as soon as it is made, so Paperclip's "Connect a model" has a key to offer: choose **Claude**, then `claude-haiku-5-5`, then **Connect**. The app makes this connection once for each organization (`scripts/ai-key.js`); if you delete it or switch it off, it does not come back. Agents without any connection work on the app's key too.
 - **The model.** Paperclip's own default is `claude-opus-5-5`, which would use up the key's limit much sooner. So an agent on this connection whose model is left at "Default" gets `claude-haiku-5-5`, within a second when you add it and within half a minute when another agent does. Another model that you choose for an agent stays.
 - **Your own AI key.** Connect it in Paperclip and select it for the agent: that agent then uses your key and your provider. Agents for which you do not select it stay on the app's key. A key you type into an agent's environment by hand also needs `ANTHROPIC_BASE_URL` there (`https://api.anthropic.com` for Anthropic itself), because otherwise the app's address for AI stays.
@@ -157,31 +147,86 @@ To know when to open it, ask `https://<the app's address>/api/health` and read `
 
 While Paperclip is being installed or started, the answer is a page with status 503, not JSON: ask again later.
 
-## Pausing and updating
+## Pausing
 
-- Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
-- Before you update Paperclip, or deploy the app again, copy the database. In the code editor's terminal, in the app's folder:
+Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
 
-  ```bash
-  git log -1 --format=%h   # the copy of this starter you have now; note it down
-  sudo apt-get update && sudo apt-get install -y postgresql-common
-  sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-  . scripts/env.sh
-  sudo apt-get install -y postgresql-client-$(psql "$DATABASE_URL" -Atc 'show server_version_num' | cut -c1-2)
-  pg_dump "$DATABASE_URL" -Fc -f .paperclip/before-update.dump
-  ```
+## Versions and updates
 
-  The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
-- To update Paperclip, get a newer copy of this starter (see "An app that exists already") and restart the app. It installs the new version once, which takes a few minutes, and brings the database up to date by itself. From 2026.1214.0 to 2026.1221.0 a small app kept all its data and its agent went on working (tried on 2026-12-27).
-- To go back, get the older copy of this starter with `git checkout <what you noted down>` and restart the app. The database stays as the newer Paperclip made it. From 2026.1221.0 back to 2026.1214.0 the same app still worked with all its data; no other versions were tried.
-- Should the older Paperclip not work with that database, put the copy back. What was made since the copy is lost. Run the four middle lines from above again, because a restart removes what they fetched, then these, and restart the app:
+At each start, `.logs/paperclip.log` gets a line that says which version runs, which Paperclip is in it, and where you read what changed:
 
-  ```bash
-  pkill -f 'scripts/(run|memory|ai-key|owner-link)|bin/paperclipai'   # stops Paperclip until the restart
-  psql "$DATABASE_URL" -c 'drop owned by current_user' && pg_restore --no-owner --single-transaction -d "$DATABASE_URL" .paperclip/before-update.dump
-  ```
+```
+[starter] paperclip-app 1.0.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
+```
+
+`cat VERSION` in the app's folder shows the version that the next start runs. An app without that file is from before 1.0.0. Nothing tells you that a newer version is out: look at the [releases page](https://github.com/devpanel/paperclip-app/releases).
+
+| The new number | For example | What it means for your app |
+|---|---|---|
+| MAJOR | 1.4.2 to 2.0.0 | You have to do more by hand than the usual update below. The release says what |
+| MINOR | 1.4.2 to 1.5.0 | It has a new ability or a new Paperclip |
+| PATCH | 1.4.2 to 1.4.3 | It has a fix |
+
+An app keeps its version until you fetch another one. But when DevPanel deploys the app again, it brings the newest code of the branch the app was made from (`develop` has a version first, `main` later), also over a version you went back to. **Apply Configuration**, a pause and a restart do not. An app made from `main` that is on a version `main` does not have yet stays on it until `main` has it, if its files are still there: the deployment's `git pull` ends with "Need to specify how to reconcile divergent branches" and changes nothing.
+
+In DevPanel's console, on the page of the app:
+
+- To restart it: **Overview**, **Pause**, and once it is paused, **Unpause**.
+- To have it deployed again there is no button while it runs. **Danger Zone**, **Deactivate Application** deletes its database and usually its files too, with everything in Paperclip and the copy you make below; only then does its page have the steps that end with **Deploy Application**. So do not use it to update.
+
+### Update to a version
+
+Everything here is typed in the code editor's terminal, in the app's folder.
+
+1. Note down the version you have, and copy the database. An app without the file `VERSION` has no number: note down what `git log -1 --format=%h` prints.
+
+   ```bash
+   cat VERSION 2> /dev/null || git log -1 --format=%h
+   sudo apt-get update && sudo apt-get install -y postgresql-common
+   sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+   . scripts/env.sh
+   sudo apt-get install -y postgresql-client-$(psql "$DATABASE_URL" -Atc 'show server_version_num' | cut -c1-2)
+   pg_dump "$DATABASE_URL" -Fc -f .paperclip/before-update.dump
+   ```
+
+   The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
+2. Get the version. For another one than 1.0.0, put its number in both places:
+
+   ```bash
+   git fetch https://github.com/devpanel/paperclip-app.git tag v1.0.0 && git reset --keep v1.0.0
+   ```
+
+   The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.
+3. Restart the app. A new Paperclip is installed once, which takes a few minutes, and brings the database up to date by itself. If it cannot be installed, the log has the reason and a line with the Paperclip that was asked for and the one that is in the folder. It is tried again by itself.
+
+From 2026.1214.0 to 2026.1221.0 a small app kept all its data and its agent went on working (tried on 2026-12-27).
+
+If your app was made from your own copy of this repository, these commands would leave out what you changed there. Bring the version into your copy instead, and fetch that: `git pull <the address of your copy> $(git branch --show-current)`.
+
+### Go back to a version
+
+Fetch the version you had, and restart the app. An app from before 1.0.0 goes back to exactly the code it had with `git reset --keep <what you noted>`, without a fetch. If you noted nothing, 0.9.0 is the last code from that time:
+
+```bash
+git fetch https://github.com/devpanel/paperclip-app.git tag v0.9.0 && git reset --keep v0.9.0
+```
+
+The database stays as the newer Paperclip made it. From 2026.1221.0 back to 2026.1214.0 the same small app still worked with all its data. For a later Paperclip, its release says whether the way back was tried.
+
+Should the older Paperclip not work with that database, put the copy back. What was made since the copy is lost. Run the four middle lines from above again, because a restart removes what they fetched, then these, and restart the app:
+
+```bash
+pkill -f 'scripts/(run|memory|ai-key|owner-link)|bin/paperclipai'   # stops Paperclip until the restart
+psql "$DATABASE_URL" -c 'drop owned by current_user' && pg_restore --no-owner --single-transaction -d "$DATABASE_URL" .paperclip/before-update.dump
+```
+
+### When you change this repository
+
+- Whoever opens a pull request into `develop` that changes what an app gets raises the number in `VERSION`, and writes an entry at the top of `CHANGELOG.md` that names the Paperclip. What an app gets is every file here except `README.md`, `CHANGELOG.md`, `.gitignore` and `.gitattributes`.
+- When it is merged, the merge gets a tag, `v` and the number, and a GitHub release that says what changed and what has to be done by hand. With a new Paperclip it also says whether the way back was tried. A number that is out never gets other code.
+- This repository had another name before 1.0.0. GitHub leads the old address here, and apps made with it get their code that way. So the old name is never given to another repository.
 - `overrides` in `package.json` gives Paperclip's agents Claude Code 2.1.328. From npm, Paperclip 2026.1221.0 comes with 2.1.257, and Claude Opus 5.5 needs 2.1.280 or newer. 2.1.328 is the version Paperclip's own build uses. When you update Paperclip, try it without this line first.
-- `postgres` in `package.json` is for this starter's own scripts. Paperclip has a copy too, but keeps it where they do not find it.
+- `postgres` in `package.json` is for the scripts here. Paperclip has a copy too, but keeps it where they do not find it.
 
 ## How it starts
 

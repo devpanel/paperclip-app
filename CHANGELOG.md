@@ -1,0 +1,31 @@
+# What changed
+
+The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
+
+## 1.0.0 (2026-12-28)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents. The first version with a number.
+
+By hand: nothing more than the usual update. The way back to 0.9.0 was tried.
+
+New since 0.9.0:
+
+- Paperclip 2026.1221.0. An app with data from 2026.1214.0 keeps it.
+- The log says at each start which version runs, and when a Paperclip cannot be installed, which one was asked for and which one is there.
+- The README says how to go to a version and back, and how to copy the database before that and put the copy back.
+- The repository is called `paperclip-app`. Its old address leads here.
+
+Gone:
+
+- The memory that ran beside the app. Hindsight is an app of its own, and `PAPERCLIP_MEMORY_URL` and `PAPERCLIP_MEMORY_TOKEN` connect it. An app that still has `DP_HINDSIGHT_PORT` goes on without that memory.
+
+What it could do before, it still does:
+
+- It installs Paperclip in a DevPanel Node.js app, keeps it running, and keeps its data, files and plugins over a pause.
+- It makes a link with which one person becomes the owner. A program that creates the app can make that link itself, and StackRun can let the person in without a password.
+- With the address and token of a Hindsight it gives the agents of each organization a memory, and saves the comments there.
+- It gives each organization the AI key that came with the app.
+
+## 0.9.0 (before versions)
+
+Paperclip 2026.1214.0, with Claude Code 2.1.328 for its agents. The last code from before there were numbers. It got this one afterwards, so that an app from that time has a version to go back to.
