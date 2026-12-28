@@ -336,4 +336,4 @@ function front({ target, limit, notice, team }) {
   return Object.assign(answer, { opensPage, putScript });
 }
 
-module.exports = { seal, open, password, front };
+module.exports = { keyFrom, seal, open, password, front };

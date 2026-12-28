@@ -31,6 +31,15 @@ module.exports = function team(target, notice) {
     return whole;
   }
 
+  let come = false;
+  // Whether the team has its owner: somebody has come in with a ticket.
+  async function owned() {
+    try {
+      come ||= Boolean(await db().owner());
+    } catch { /* as above */ }
+    return come;
+  }
+
   const as = (person, name, work) => actAs({ db: db(), name, port: target.port }, person, work);
   const begin = (tasks) => async (ask) => { for (const task of tasks) await ask('PATCH', `issues/${task}`, { status: 'todo' }); };
 
@@ -121,5 +130,5 @@ module.exports = function team(target, notice) {
     return db().place().catch(() => '/');
   }
 
-  return { loaded, answer, open, handOver: (person) => db().handOver(person) };
+  return { loaded, owned, answer, open, handOver: (person) => db().handOver(person) };
 };

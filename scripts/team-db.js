@@ -2,10 +2,13 @@
 // All that a team from a folder reads and writes in Paperclip's own tables. Paperclip has no call for it, and a new version
 // can change them without a word: so it stands in this one file.
 // Run by itself, by start.sh before Paperclip starts, it closes what was going on when the app stopped.
+const { keyFrom } = require('./enter.js');
 const ownerKeys = require('./owner-key.js');
 
-// The technical user who loads the team before its owner comes. Nobody can have this address.
-const LOADER = 'team-loader@stack.invalid';
+// The technical user who loads the team before its owner comes. Paperclip lets everybody make an account, and the team goes
+// to whoever has this address: so nobody else can know it. It is the same after a restart, for a load that was cut off, and
+// says nothing of the checksum it is made from, which seals the tickets.
+const LOADER = `team-loader-${keyFrom(process.env.PAPERCLIP_OWNER_TOKEN_SHA256 || '', 'stackrun team loader v1').toString('hex', 0, 16)}@stack.invalid`;
 // The company's name ends with this until its load is through.
 const UNFINISHED = ' (being set up)';
 

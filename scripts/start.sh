@@ -33,7 +33,12 @@ if [ "$(cat .installed 2>/dev/null)" != "$want" ] || ! loads 2> /dev/null; then
   echo "$want" > .installed
 fi
 echo "[starter] paperclip-app $(cat VERSION), Paperclip $(present). What changed: https://github.com/devpanel/paperclip-app/releases"
-has_team && node scripts/team-db.js
+if has_team; then
+  node scripts/team-db.js
+  # Everybody who can ask Paperclip can make an account in it. Before the owner has come only scripts/front.js may, which
+  # stands in the same pod: no other app of the cluster.
+  export PAPERCLIP_BIND=loopback
+fi
 export PORT=$PAPERCLIP_PORT
 # Agents' commands get Paperclip's environment: the memory's token is only for scripts/memory.js.
 unset PAPERCLIP_MEMORY_URL PAPERCLIP_MEMORY_TOKEN

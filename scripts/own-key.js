@@ -113,6 +113,7 @@ fieldset{border:0;margin:0;padding:0}
 legend,.label{display:block;font-weight:600;padding:0;margin:0 0 .5rem}
 .from{display:flex;align-items:center;gap:.6rem;min-height:44px}
 .from label{flex:1;padding:.6rem 0}
+.from a{display:flex;align-items:center;min-height:44px}
 input[type=radio]{width:1.15rem;height:1.15rem;margin:0;accent-color:var(--act)}
 .label{margin-top:1rem}
 input[type=password]{width:100%;min-height:48px;padding:.6rem .8rem;border:1px solid var(--soft);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
@@ -191,11 +192,12 @@ function page({ db, port, changed, notice }) {
 
   // The signed-in person when they own this Paperclip, else null.
   async function owner(req) {
-    if (!req.headers.cookie) return null;
+    const owned = req.headers.cookie && await db().owner();
+    if (!owned) return null;
     const answer = await fetch(`http://127.0.0.1:${port}/api/auth/get-session`, { headers: { cookie: req.headers.cookie }, signal: AbortSignal.timeout(10000) });
     if (answer.status >= 500) throw new Error(`get-session answered ${answer.status}`);
     const id = (await answer.json().catch(() => null))?.user?.id;
-    return id && id === (await db().owner())?.id ? id : null;
+    return id === owned.id ? id : null;
   }
 
   // Answers what came of it, as in RESULTS.
