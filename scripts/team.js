@@ -8,10 +8,16 @@ const { connect } = require('./team-db.js');
 
 // Paperclip asks the AI one short question for each agent before it lets them work: five took 5 to 23 s on a busy
 // PC with an AI that answers at once. After this long it is said that they are not started: chosen, not measured.
-const WAIT = 10000;
+const WAIT = 60000;
+// The agent that leads the others hands work on as soon as it is awake, and Paperclip refuses work for one that is off:
+// so it is asked last. One that stays off holds it up for this long at the most: chosen, not measured.
+const LEAD = 10000;
 // What was refused is asked again after a minute, to spare the AI. Where Paperclip goes on asking by itself it is only
 // looked at.
 const AGAIN = 60000;
+// How often it looks whether they are awake: often while somebody has just come and waits for them, then less and less,
+// since each look is a question to the shared database. Chosen, not measured.
+const pause = (since, late) => (late ? 5000 : since < LEAD ? 250 : 1000);
 // How often it looks for tasks that Paperclip left lying. As the minute above: chosen, not measured.
 const STUCK = 30000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -23,73 +29,87 @@ module.exports = function team(target, notice) {
   // Not before it is asked for: npm may still be bringing the package that it needs.
   const db = () => { connected ??= connect(); return connected; };
 
-  let whole = false;
-  // Once it is, it stays so: the owner can do with it what they like.
-  async function loaded() {
-    try {
-      whole ||= (await db().load()).loaded;
-    } catch { /* Paperclip has no tables yet, or the database does not answer */ }
-    return whole;
-  }
-
-  let come;
-  // Whether the team has its owner: somebody has come in with a ticket. A no is kept for a second, so that the shared
-  // database is not asked by each request of whoever knocks here: chosen, not measured.
-  function owned() {
-    come ??= (async () => Boolean(await db().owner()))().catch(() => false).then((is) => {
-      if (!is) setTimeout(() => { come = undefined; }, 1000);
+  // What stays true once it is. A no is kept for a second, so that the shared database is not asked by each request of
+  // whoever knocks here: chosen, not measured. No tables yet, or no answer from the database, is a no too.
+  const known = {};
+  const once = (what, ask) => () => {
+    known[what] ??= ask().catch(() => false).then((is) => {
+      if (!is) setTimeout(() => { delete known[what]; }, 1000);
       return is;
     });
-    return come;
-  }
+    return known[what];
+  };
+  // The team is whole: from then on the owner can do with it what they like.
+  const loaded = once('loaded', async () => (await db().load()).loaded);
+  // It has its owner: somebody has come in with a ticket.
+  const owned = once('owned', async () => Boolean(await db().owner()));
 
   const as = (person, name, work) => actAs({ db: db(), name, port: target.port }, person, work);
   const begin = (tasks) => async (ask) => { for (const task of tasks) await ask('PATCH', `issues/${task}`, { status: 'todo' }); };
 
-  // One look at the agents that are off. Answers after how long to look again, 0 when there are none. `off`: some were seen;
-  // `late`: and waited for in vain.
-  let off = false;
-  let late = false;
-  async function look() {
-    if (!(await loaded())) return AGAIN;
-    const { owner, agents } = await db().asleep();
-    if (!agents.length) {
+  // Who is off. `off`: how many were it at the last look. `idle`: the leading agent, to whom a person writes, is one of
+  // them, and was waited for in vain. Without one of the others the team works.
+  let off = 0;
+  let idle = false;
+  async function look(owner) {
+    const agents = await db().asleep(owner);
+    if (agents.length < off) {
       // What was written to them meanwhile started nobody, and Paperclip does not come back to it.
-      const wishes = off ? await db().wishes() : [];
-      if (wishes.length) await as(owner, 'team start', begin(wishes));
-      if (off) log('the agents are ready');
-      off = false;
-      late = false;
-      return 0;
+      const wishes = await db().wishes();
+      if (wishes.length) await as(owner.id, 'team start', begin(wishes));
+      if (!agents.length) log('the agents are ready');
     }
-    off = true;
-    const calls = agents.filter((agent) => agent.call);
-    if (calls.length) await as(owner, 'team start', async (ask) => { for (const { id, call } of calls) await ask('POST', `agents/${id}/${call}`, {}); });
-    let now;
-    for (let left = WAIT; left > 0; left -= 250) {
-      await sleep(250);
-      now = (await db().asleep()).agents;
-      if (!now.length) return look();
-      if (now.every((agent) => agent.failed)) break;
-    }
-    if (!late) log('the AI did not answer the first question of each agent, it is asked again until it does');
-    late = true;
-    return now.some((agent) => agent.call) ? AGAIN : WAIT;
+    off = agents.length;
+    if (!agents.some((agent) => agent.leads)) idle = false;
+    return agents;
   }
-  // One look at a time, until nobody is off any more.
-  let looking = null;
+  // Sets those going that are off, the leading one last. Answers after how long to do it again, 0 when nobody is off.
+  // `late`: some were waited for in vain.
+  let late = false;
+  async function wake() {
+    if (!(await loaded())) return AGAIN;
+    const owner = await db().owner();
+    if (!owner) return 0;
+    let agents = await look(owner);
+    const ask = async (leads) => {
+      const calls = agents.filter((agent) => agent.call && agent.leads === leads);
+      if (calls.length) await as(owner.id, 'team start', async (send) => { for (const { id, call } of calls) await send('POST', `agents/${id}/${call}`, {}); });
+    };
+    await ask(false);
+    let led = false;
+    for (let since = 0; agents.length && since < WAIT;) {
+      const ms = pause(since, late);
+      await sleep(ms);
+      agents = await look(owner);
+      if (led && agents.every((agent) => agent.failed)) break;
+      if (!led && (since >= LEAD || agents.every((agent) => agent.leads || agent.failed))) {
+        await ask(true);
+        led = true;
+      }
+      since += ms;
+    }
+    if (agents.length && !late) log('the AI did not answer the first question of each agent, it is asked again until it does');
+    late = agents.length > 0;
+    idle = agents.some((agent) => agent.leads);
+    if (!late) return 0;
+    return agents.some((agent) => agent.call) ? AGAIN : LEAD;
+  }
+  // Once at a time, until nobody is off any more.
+  let waking = null;
   let next;
   const start = () => {
     clearTimeout(next);
-    looking ??= look().catch((error) => {
+    waking ??= wake().catch((error) => {
       log(`the agents could not be set going: ${error.cause?.code || error.code || error.message}`);
       return AGAIN;
     }).then((wait) => {
-      looking = null;
+      waking = null;
       if (wait) next = setTimeout(start, wait);
     });
-    return looking;
+    return waking;
   };
+  // Somebody has come, or has given another key: what was in vain before counts no more.
+  const anew = () => { late = false; start(); };
   start();
 
   async function free() {
@@ -106,11 +126,11 @@ module.exports = function team(target, notice) {
     const health = await fetch(`http://127.0.0.1:${target.port - 1}/api/health`, { signal: AbortSignal.timeout(5000) }); // chosen, not measured
     if (!['stored', 'owned'].includes((await health.json()).ownerInvite)) return { loaded: false, key: 'included', trouble: null };
     const { own, trouble } = await ownKey.state(db());
-    return { loaded: true, key: own ? 'own' : 'included', trouble: late ? 'not started' : trouble };
+    return { loaded: true, key: own ? 'own' : 'included', trouble: idle ? 'not started' : trouble };
   }
 
   // True when the request was for one of the two addresses. How the team stands is said to a program in the same pod only.
-  const keyPage = ownKey.page({ db, port: target.port, changed: start, notice });
+  const keyPage = ownKey.page({ db, port: target.port, changed: anew, notice });
   function answer(req, res) {
     if (keyPage(req, res)) return true;
     if (!/^\/_stackrun\/team\/?(\?|$)/i.test(req.url)) return false;
@@ -128,8 +148,8 @@ module.exports = function team(target, notice) {
   // Where a person goes who has come in: the open task, or the page for a key, `what` = 'key', where one is taken. They do
   // not wait for the agents: what they write before these are awake is started then.
   async function open(what) {
-    come = Promise.resolve(true);
-    start();
+    known.owned = Promise.resolve(true);
+    anew();
     return what === 'key' && ownKey.TAKEN ? ownKey.PATH : db().place().catch(() => '/');
   }
 

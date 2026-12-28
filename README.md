@@ -213,10 +213,10 @@ In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that
 
 - **Before anybody comes** the team is loaded once, by a technical user that has no password anybody knows. This takes some seconds after Paperclip is up, and costs nothing: the agents are paused. Until it is through, everybody gets the page that says Paperclip is starting, and `ownerInvite` is `pending`, or `failed` when the owner's invitation could not be stored: then nothing is loaded before a restart. A load that was cut off is taken away and done again at the next start. A team that is there is never touched, whatever became of it.
 - **Until the first ticket** the app's address shows only a page that says to open the team from StackRun, and passes nothing on to Paperclip but the question at `/api/health`: Paperclip lets everybody who reaches it make an account. For the same reason the Paperclip of such an app listens inside its own pod only (`PAPERCLIP_BIND=loopback`), and the technical user's address is one that only this app can work out.
-- **The first ticket** gives the technical user's place in the company to its person, sets the agents going and opens the first task that is not done. To set an agent going, Paperclip asks the AI one short question. When the AI does not answer it, the agents are asked again once a minute, and what the person wrote meanwhile is started then.
+- **The first ticket** gives the technical user's place in the company to its person, sets the agents going and opens the first task that is not done. To set an agent going, Paperclip asks the AI one short question. The agent that has nobody above it is asked last, when the others are awake or after 10 seconds, so that there is somebody for the work it hands on. What the person wrote meanwhile is started as soon as it is awake. Agents for which the AI refuses the question are asked again once a minute.
 - **After a pause or a restart** no agent goes on by itself. What was running is closed, its task goes back to "Backlog", and a comment in the task starts it again. An app without a team keeps Paperclip's own behaviour.
 - **A task that Paperclip leaves lying** goes on within a minute. Paperclip wakes an agent when the task it waits for is done, but refuses that when the other agent has not quite ended, and may then not come back to it. The app looks for such tasks and starts them again. A task that waits for something else is left alone.
-- **How the team is** a program in the same pod can ask with `GET http://127.0.0.1:<PORT>/_stackrun/team`. The answer is `{"loaded": true or false, "key": "included" or "own", "trouble": ..., "ownKey": true or false}`. `loaded` is true from the moment `ownerInvite` in `/api/health` is `stored`, and stays so once it is `owned`. `trouble` is `null`, or the reason why the agents do not work: "not started" (the AI does not answer their first question), "dollar" (the budget of the included key is used up), "refused" or "no money" (what the provider said of the key when a task last used it). `ownKey` is false when `PAPERCLIP_TEAM_OWN_KEY` is `off`. Anybody else gets a 404.
+- **How the team is** a program in the same pod can ask with `GET http://127.0.0.1:<PORT>/_stackrun/team`. The answer is `{"loaded": true or false, "key": "included" or "own", "trouble": ..., "ownKey": true or false}`. `loaded` is true from the moment `ownerInvite` in `/api/health` is `stored`, and stays so once it is `owned`; while Paperclip does not answer, as after a restart, it is false. `trouble` is `null`, or the reason why the agents do not work: "not started" (the agent that leads the others is still off: the AI has refused its first question, or not answered it for a minute), "dollar" (the budget of the included key is used up), "refused" or "no money" (what the provider said of the key when a task last used it). `ownKey` is false when `PAPERCLIP_TEAM_OWN_KEY` is `off`. Anybody else gets a 404.
 - **A key of its owner's own.** The page "Use your own key", `/_stackrun/key`, puts all of the team's agents on a key of Anthropic or OpenRouter, from their next task on and without a restart. A ticket that holds `g`: `"key"` leads there. The key is first checked at its provider, by a question that costs nothing, and nothing changes when it is refused. The page also takes the key out again: it is then deleted here, and the team works on the included one. The page opens only for the person the team belongs to. An agent that this person has put on another connection in Paperclip stays on that. With `PAPERCLIP_TEAM_OWN_KEY=off` the address only says that the trial works on its included dollar, what is sent to it is not read, and such a ticket leads to the open task. Paperclip's own settings are not closed by it.
 
 `scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out. `scripts/used-up.js` and `scripts/task-files.js` read its tables as well, and the first writes the notice: let a key be used up and open VS Code with the new one too.
@@ -230,7 +230,7 @@ Pausing keeps everything Paperclip stores. Accounts and companies are in Postgre
 At each start, `.logs/paperclip.log` gets a line that says which version runs, which Paperclip is in it, and where you read what changed:
 
 ```
-[starter] paperclip-app 1.0.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
+[starter] paperclip-app 1.3.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
 ```
 
 `cat VERSION` in the app's folder shows the version that the next start runs. An app without that file is from before 1.0.0. Nothing tells you that a newer version is out: look at the [releases page](https://github.com/devpanel/paperclip-app/releases).
@@ -264,10 +264,10 @@ Everything here is typed in the code editor's terminal, in the app's folder.
    ```
 
    The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
-2. Get the version. For another one than 1.0.0, put its number in both places:
+2. Get the version. For another one than 1.3.0, put its number in both places:
 
    ```bash
-   git fetch https://github.com/devpanel/paperclip-app.git tag v1.0.0 && git reset --keep v1.0.0
+   git fetch https://github.com/devpanel/paperclip-app.git tag v1.3.0 && git reset --keep v1.3.0
    ```
 
    The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.

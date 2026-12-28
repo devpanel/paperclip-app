@@ -2,30 +2,46 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
+## 1.3.0 (not released yet)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.2.0.
+
+By hand: nothing more than the usual update. The way back to 1.2.0 needs nothing: no data changes. The notices that are on tasks by then stay there, and the folder with the files of the tasks stays on the disk.
+
+New since 1.2.0:
+
+- An app that StackRun made looks for itself whether the AI key that came with it is used up, while an agent works. Then every task on which somebody works gets one notice in plain words, which starts no agent, and StackRun is told when it asks how the app stands (see "An app that comes with its own AI key" in the README).
+- StackRun can lead the owner into the app's VS Code without a password, to a folder with the files of each task under its number and title, also while Paperclip does not run (see "Creating it from another program" in the README). An app with a team has no such way.
+
 ## 1.2.0 (not released yet)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.1.0.
 
-By hand: nothing more than the usual update.
+By hand: nothing more than the usual update. The way back to 1.1.0 needs nothing in an app without a team: no data changes. An app with a team stays on this version, 1.1.0 does not know teams.
 
 New since 1.1.0:
 
 - Whoever makes the app can have a team of agents wait in it, with a project and a first task, for the first person who comes in with a ticket (see "Give it a team of agents" in the README). An app without `PAPERCLIP_TEAM_DIR` stays as it was.
 - The owner of such a team can put it on an AI key of their own, from Anthropic or OpenRouter, and take that out again, on one page and without a restart, unless `PAPERCLIP_TEAM_OWN_KEY` is `off`. When the included budget is used up, or a provider refuses a key or finds no money on it, the app can say so.
-- An app that StackRun made looks for itself whether the AI key that came with it is used up, while an agent works. Then every task on which somebody works gets one notice in plain words, which starts no agent, and StackRun is told when it asks how the app stands (see "An app that comes with its own AI key" in the README).
-- StackRun can lead the owner into the app's VS Code without a password, to a folder with the files of each task under its number and title, also while Paperclip does not run (see "Creating it from another program" in the README). An app with a team has no such way.
-- In every app: a visitor who asked `/api/health` in a wrong way could break the request of the next one, or have Paperclip take a piece of theirs for a request of its own, which the front never saw. That is closed.
 
-## 1.1.0 (not released yet)
+## 1.1.0 (2026-12-28)
 
-Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.0.0.
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.0.1.
 
-By hand: nothing more than the usual update. Before you go back to 1.0.0, take off a memory that came from StackRun: 1.0.0 does not read it, and agents would keep it.
+By hand: nothing more than the usual update. Before you go back to 1.0.1, take off a memory that came from StackRun: 1.0.1 does not read it, and agents would keep it.
 
-New since 1.0.0:
+New since 1.0.1:
 
 - StackRun, or another program that made the app, can connect the running app to a Hindsight, take it off again, and ask how it stands, without a restart (see "Give a running app its memory" in the README). An app that was not made that way stays as it was, and so does one with a memory in its own settings.
 - Agents are told to ask their memory once more when it says that its session expired, which it does once after its Hindsight was started again.
+
+## 1.0.1 (2026-12-28)
+
+Paperclip 2026.1221.0, as in 1.0.0.
+
+By hand: nothing more than the usual update. The way back to 1.0.0 needs nothing: no data changes.
+
+- The page `/api/health` asks Paperclip without the visitor's `Content-Length` and `Transfer-Encoding`. It sends no body on, and with these words Paperclip could take the next request for one.
 
 ## 1.0.0 (2026-12-28)
 
