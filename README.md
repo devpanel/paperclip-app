@@ -147,6 +147,52 @@ To know when to open it, ask `https://<the app's address>/api/health` and read `
 
 While Paperclip is being installed or started, the answer is a page with status 503, not JSON: ask again later.
 
+### Give a running app its memory
+
+Such a program can also connect the running app to a Hindsight and take it off again, without a restart; what agents are doing goes on, and they have the memory from their next run. It sends `POST https://<the app's address>/_stackrun/memory` from its server. The body is one sealed message as `text/plain`, never as JSON: an app without this door hands it on to Paperclip, which writes the JSON it refuses into its log.
+
+A message is made as a ticket is, under another word: `seal(<the token's SHA-256>, message, undefined, 'stackrun memory v1')` in `scripts/enter.js`. It works once, within a minute, and one from before a restart of the app is refused: make a new one for each try. It holds:
+
+| Field | Value |
+|---|---|
+| `t` | the owner token |
+| `i` | the time it was made, in milliseconds |
+| `n` | 16 random bytes in base64url |
+| `a` | what to do: `connect`, `off` to take the memory off, or `state` to ask how it stands |
+| `u` | to connect: the Hindsight's address, with `https://` |
+| `k` | to connect: the Hindsight's token |
+
+The answer is JSON and always has `answer`. It is not sealed and holds no token.
+
+| Status | `answer` | Meaning |
+|---|---|---|
+| 200 | `taken` | The app does it now. Sent again for the memory the app has already, it changes nothing |
+| 200 | `state` | How the memory stands, in the fields below |
+| 200 | `own setting` | The app has a memory, or `off`, in its own settings (see "Switch it on"). That wins, and nothing was changed |
+| 200 | `address refused` | Not `https`, a port, a number or a single word as the host, a host that ends in `.svc`, `.local`, `.internal` or `.localhost`, or the app itself. An app whose own address is `localhost` takes these. No app takes an address with a user, a password, a `?` or a `#` part |
+| 403 | `refused` | Not a good message. The reason is in `.logs/paperclip.log`, on a line with `[starter] memory door:` |
+
+`own setting` and `address refused` leave a line there too, without the address. A name that only a cluster knows can look like any other, as `kubernetes.default` does. It is taken, and nothing is sent there: over `https` the other side first has to show a certificate for that name.
+
+Any other answer does not come from the door. A page with 404 (`Cannot POST /_stackrun/memory`) means that the app has none: it is older, or has no `PAPERCLIP_OWNER_TOKEN_SHA256`. A page with 503 is such an app while Paperclip is not up. An app with a door answers also then.
+
+What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"]}`:
+
+- `address` is the Hindsight the app was given, or `null` when it has none from the door.
+- `rows` are this app's rows in the Hindsight's list of banks, one for each organization, oldest first. Empty while there is no organization, no memory, or the app has not looked since the last message.
+- `memory` has the words of `/api/health`, and is never about the Hindsight the app had before:
+
+| `memory` | Meaning here |
+|---|---|
+| `on` | Connected, and it works |
+| `waiting for an organization` | It works, and begins with the first organization |
+| `setting up` | With an address: it is being connected, or the app has started again and has not looked yet. Without: it is being taken off, and agents may still have it |
+| `off` | Without an address: there is none, or it is off by now. With one: its owner switched it off inside Paperclip |
+| `failing: not reachable`, `failing: token refused` | The Hindsight does not answer, or does not take the token. When it does again, this changes by itself. Until a new Hindsight has answered, agents keep the tools of the one before |
+| another `failing: ...` | See "Is it working" |
+
+The address and the token are in `.paperclip/memory-door.json`, which only the app's own user can read and which is kept over a restart and a pause. A Hindsight given this way is asked every 30 seconds, however long it did not answer. Its state is in `/api/health` as for any other (see "Is it working").
+
 ## Pausing
 
 Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
@@ -156,7 +202,7 @@ Pausing keeps everything Paperclip stores. Accounts and companies are in Postgre
 At each start, `.logs/paperclip.log` gets a line that says which version runs, which Paperclip is in it, and where you read what changed:
 
 ```
-[starter] paperclip-app 1.0.1, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
+[starter] paperclip-app 1.1.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
 ```
 
 `cat VERSION` in the app's folder shows the version that the next start runs. An app without that file is from before 1.0.0. Nothing tells you that a newer version is out: look at the [releases page](https://github.com/devpanel/paperclip-app/releases).
@@ -190,10 +236,10 @@ Everything here is typed in the code editor's terminal, in the app's folder.
    ```
 
    The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
-2. Get the version. For another one than 1.0.1, put its number in both places:
+2. Get the version. For another one than 1.1.0, put its number in both places:
 
    ```bash
-   git fetch https://github.com/devpanel/paperclip-app.git tag v1.0.1 && git reset --keep v1.0.1
+   git fetch https://github.com/devpanel/paperclip-app.git tag v1.1.0 && git reset --keep v1.1.0
    ```
 
    The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.
@@ -235,4 +281,4 @@ DevPanel runs `.devpanel/custom_package_installer.sh` each time the container st
 - `scripts/front.js` answers on the app's address. It passes visitors on to Paperclip, or shows a page that says what is going on while Paperclip is not up.
 - `scripts/start.sh` installs Paperclip when needed and runs it on the next port. It connects to PostgreSQL with encryption, which DevPanel's database servers require; set `PGSSLMODE=disable` for a server without it.
 
-An app that has, or had, the two memory values also gets `scripts/memory.sh`. It waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.
+An app that has, or had, the two memory values, or was made with an owner token, also gets `scripts/memory.sh`. Without the values it waits for a memory to come through the door. Then it waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.

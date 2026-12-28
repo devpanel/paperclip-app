@@ -3,11 +3,13 @@
 cd "$APP_ROOT" || exit 1
 . scripts/run-lib.sh || exit 1
 rm -f /tmp/paperclip-stops
+# Before anything answers: what is known of a memory from StackRun's door is from before this start.
+[ -f .paperclip/memory-door.json ] && node scripts/memory-state.js start
 (while true; do node scripts/front.js; echo "[starter] the front page stopped, again in 2 s"; sleep 2; done) &
 bash scripts/owner-link.sh &
-# Only for an app that has, or had, a memory: the others pay nothing for it.
+# Only for an app that has, or had, a memory, or can get one from StackRun: the others pay nothing for it.
 # The 30 s before it is started again is chosen, not measured.
-if [ -n "$PAPERCLIP_MEMORY_URL$PAPERCLIP_MEMORY_TOKEN" ] || [ -f .memory.json ]; then
+if [ -n "$PAPERCLIP_MEMORY_URL$PAPERCLIP_MEMORY_TOKEN$PAPERCLIP_OWNER_TOKEN_SHA256" ] || [ -f .memory.json ]; then
   (while true; do bash scripts/memory.sh; echo "[starter] the memory setup stopped, again in 30 s"; sleep 30; done) &
 fi
 if uses_app_key; then

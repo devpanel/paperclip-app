@@ -8,9 +8,10 @@
 // this runs beside the looks.
 const crypto = require('crypto');
 const fs = require('fs');
-const { STATE, CHECK_EVERY, values } = require('./memory-state.js');
+const { STATE, CHECK_EVERY, NEWS, values, wanted } = require('./memory-state.js');
 const { commentStore, failure } = require('./memory-comments.js');
 const ownerKeys = require('./owner-key.js');
+const saveFile = require('./save.js');
 
 const PLUGIN = 'paperclip-plugin-hindsight';
 const PACKAGE = { packageName: '@vectorize-io/hindsight-paperclip', version: '0.4.2' };
@@ -20,7 +21,8 @@ const SECRET = 'Hindsight token';
 const KEY_NAME = 'starter: memory setup';
 const TOOLS = ['recall', 'retain'];
 // Asks for a small answer: Hindsight's default one was too long for an agent to read (seen on alpha).
-const INSTRUCTION = 'This connection is your memory of earlier work in this organization. At the start of every task, before you decide anything, call its recall tool once: put the subject of the task in query, and set max_tokens to 1024 and budget to low. Use what it returns: people already told you those things and expect you to know them. If the current task says otherwise, the task wins. If the call fails, say in your comment that you could not look in your memory, and carry on.';
+// An expired session is what Paperclip answers once after that Hindsight was started again (seen in 2026.1221.0).
+const INSTRUCTION = 'This connection is your memory of earlier work in this organization. At the start of every task, before you decide anything, call its recall tool once: put the subject of the task in query, and set max_tokens to 1024 and budget to low. Use what it returns: people already told you those things and expect you to know them. If the current task says otherwise, the task wins. If the call says that its session expired, make the same call once more. If it fails in another way, or again, say in your comment that you could not look in your memory, and carry on.';
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 // Number by number: "0.10.0" is newer than "0.4.2".
@@ -73,23 +75,24 @@ function sameAddress(a, b) {
   return plain(a) === plain(b);
 }
 
-// `every` is the pause between two looks and `cap` the longest wait after failures, in ms.
-function setup({ db, url, token, port, file, log = console.log, every = 30000, cap = 300000, now = Date.now }) {
+// `every` is the pause between two looks and `cap` the longest wait after failures, in ms. `door` is there for a memory
+// that came through the door: that is asked at every look, whatever failed before, because it is for an hour's trial.
+function setup({ db, url, token, door, port, file, log = console.log, every = 30000, cap = door ? every : 300000, now = Date.now }) {
   ({ url, token } = values(url, token));
   url = url.replace(/\/+$/, '');
   // Switched off on purpose; a missing value is not that, and then nothing is changed.
   const off = url === 'off';
   // Whether there is, or was, a memory: an app that never had one gets no file.
-  const kept = fs.existsSync(file) || (!off && Boolean(url || token));
+  const kept = Boolean(door) || fs.existsSync(file) || (!off && Boolean(url || token));
   let state = {};
   try { state = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nothing made yet */ }
   state.orgs ||= {};
+  state.rows ||= [];
   let saved = JSON.stringify(state);
   function save() {
     const now = JSON.stringify(state);
     if (now === saved) return;
-    fs.writeFileSync(`${file}.new`, now, { mode: 0o600 });
-    fs.renameSync(`${file}.new`, file);
+    saveFile(file, state);
     saved = now;
   }
 
@@ -98,7 +101,7 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
   let failures = 0;
   let idle = false;
 
-  // What the last check found wrong, by organization or "plugin".
+  // What the last check found wrong, by organization, "plugin", or "memory" while there is no organization.
   const wrong = new Map();
   let checkedAt = -Infinity;
   const checkDue = () => now() - checkedAt >= CHECK_EVERY;
@@ -124,6 +127,8 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
       method,
       headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
+      // The door has looked at its address, and not at where that sends the app on to.
+      redirect: door && who === 'Hindsight' ? 'manual' : 'follow',
       signal: AbortSignal.timeout(limit),
     }).catch((error) => { throw Object.assign(error, { who }); });
     const json = await answer.json().catch(() => null);
@@ -138,8 +143,9 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
   const paperclip = (method, path, body) => call('Paperclip', `http://127.0.0.1:${port}/api${path}`, key, method, body, 180000);
   const hindsight = (method, path, body) => call('Hindsight', `${url}${path}`, token, method, body, 20000);
 
-  // The bank is the one the plugin writes to with one memory per organization.
-  const bank = (company) => encodeURIComponent(`paperclip::${company}`);
+  // The bank is the one the plugin writes to with one memory per organization; Hindsight lists it under this name.
+  const row = (company) => `paperclip::${company}`;
+  const bank = (company) => encodeURIComponent(row(company));
   const address = (company) => `${url}/mcp/${bank(company)}/`;
 
   const comments = commentStore({
@@ -186,6 +192,8 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
   let limited = new Map();
   async function askLimits(found) {
     limited = new Map();
+    wrong.delete('memory');
+    if (door && !found.companies.length) await askAlone();
     if (!found.owner) return;
     await Promise.all(found.companies.filter((company) => !waiting(company)).map(async (company) => {
       try {
@@ -197,6 +205,16 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
         fail(company, blame(error));
       }
     }));
+  }
+
+  // Without an organization nothing else is asked of Hindsight, and StackRun has to know whether the memory works.
+  async function askAlone() {
+    try {
+      await hindsight('GET', '/v1/default/banks?limit=1');
+    } catch (error) {
+      say(`could not ask Hindsight: ${reason(error)}`);
+      wrong.set('memory', blame(error));
+    }
   }
 
   async function install(plugin) {
@@ -407,7 +425,10 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
   async function look() {
     const found = await db.read();
     if (!off) remember(found);
-    if (kept) comments.note(found, (company) => silenced(found, company));
+    if (kept) {
+      comments.note(found, (company) => silenced(found, company));
+      state.rows = found.companies.map(row);
+    }
     save();
     return found;
   }
@@ -515,10 +536,11 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
 
   // The state, from what was found now, by the last check and by the tries that are waiting.
   function reading(found) {
-    if (off) return STATE.off;
+    // StackRun says that it is off when the app does, so not before it is.
+    if (off) return door && differences(found).length ? STATE.settingUp : STATE.off;
     const counted = found.companies.filter((company) => !switchedOffByOwner(found, company));
     if (found.owner && found.companies.length && !counted.length) return STATE.off;
-    const groups = new Set(pluginLeft(found) ? counted : [...counted, 'plugin']);
+    const groups = new Set(pluginLeft(found) ? [...counted, 'memory'] : [...counted, 'memory', 'plugin']);
     const reasons = new Set();
     for (const [group, { why }] of retry) if (groups.has(group)) reasons.add(why || STATE.settingUp);
     for (const [group, why] of wrong) if (groups.has(group)) reasons.add(why);
@@ -529,10 +551,13 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
   // `checked` moves the time that is reported; a state that changes between two checks keeps it.
   function publish(memory, checked) {
     if (!kept) return;
-    state.memory = memory;
+    Object.assign(state, { memory, door });
     if (checked) state.checkedAt = new Date(now()).toISOString();
     save();
   }
+
+  // The last check got no answer, or the token was refused: for a memory from the door the next look checks again.
+  const checkFailed = () => Boolean(door) && [...wrong.values()].some((why) => [STATE.unreachable, STATE.token].includes(why));
 
   // One look, and a run when something has to be repaired. Returns how long to wait until the next one.
   async function tick() {
@@ -566,7 +591,7 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
       if (!off) await askLimits(found);
       const repairs = due(found).length > 0;
       // What is repaired is checked at once, so that a new organization is "on" without waiting.
-      const check = repairs || checkDue();
+      const check = repairs || checkDue() || checkFailed();
       // A run can take minutes: what it is about to repair is said first.
       if (repairs) publish(reading(found), true);
       const see = check || unseen;
@@ -594,22 +619,21 @@ function setup({ db, url, token, port, file, log = console.log, every = 30000, c
 async function main() {
   const postgres = require('postgres');
   const sql = postgres(process.env.DATABASE_URL, { max: 1, connect_timeout: 10 });
-  const { tick, store } = setup({
-    db: paperclipDb(sql),
-    url: process.env.PAPERCLIP_MEMORY_URL,
-    token: process.env.PAPERCLIP_MEMORY_TOKEN,
-    port: process.env.PAPERCLIP_PORT,
-    file: '.memory.json',
-  });
-  const repeat = async (step) => {
-    for (;;) {
-      const pause = await step();
-      await new Promise((ok) => setTimeout(ok, pause));
+  const news = () => fs.existsSync(NEWS);
+  const untilNews = async (step) => {
+    while (!news()) {
+      const next = Date.now() + await step();
+      while (Date.now() < next && !news()) await new Promise((ok) => setTimeout(ok, 200));
     }
   };
-  // Side by side, so that storing many comments keeps no new organization waiting.
-  repeat(tick);
-  repeat(store);
+  for (;;) {
+    // Before the values are read, so that what the door writes meanwhile is seen next.
+    fs.rmSync(NEWS, { force: true });
+    const { tick, store } = setup({ db: paperclipDb(sql), ...wanted(), port: process.env.PAPERCLIP_PORT, file: '.memory.json' });
+    // Side by side, so that storing many comments keeps no new organization waiting. Both end before the next begins: they
+    // write the same file.
+    await Promise.all([untilNews(tick), untilNews(store)]);
+  }
 }
 
 if (require.main === module) main();

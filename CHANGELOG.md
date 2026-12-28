@@ -2,6 +2,17 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
+## 1.1.0 (2026-12-28)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.0.1.
+
+By hand: nothing more than the usual update. Before you go back to 1.0.1, take off a memory that came from StackRun: 1.0.1 does not read it, and agents would keep it.
+
+New since 1.0.1:
+
+- StackRun, or another program that made the app, can connect the running app to a Hindsight, take it off again, and ask how it stands, without a restart (see "Give a running app its memory" in the README). An app that was not made that way stays as it was, and so does one with a memory in its own settings.
+- Agents are told to ask their memory once more when it says that its session expired, which it does once after its Hindsight was started again.
+
 ## 1.0.1 (2026-12-28)
 
 Paperclip 2026.1221.0, as in 1.0.0.
