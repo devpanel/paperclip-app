@@ -22,6 +22,9 @@ const KEPT = '.paperclip/entered.json';
 const USED = '.paperclip/used.json';
 const SCRIPT = fs.readFileSync(path.join(__dirname, 'back.js'));
 const LINE = Buffer.from('<script src="/_stackrun/back.js" defer></script>\n');
+// Paperclip's page is empty until its program of some 7 MB has begun. For a team it says until then what happens, unless
+// Paperclip has something to say itself: that it could not start, or takes long.
+const MEANWHILE = Buffer.from('<style>#root:empty::before{content:"Opening your AI team...";display:block;padding:38vh 1rem 0;text-align:center;font:18px/1.5 system-ui,sans-serif}html:has(#paperclip-startup:not([hidden])) #root:empty::before{content:none}</style>\n');
 
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -67,8 +70,8 @@ const isPage = (value) => {
 };
 const complete = (d) => typeof d.e === 'string' && d.e.includes('@') && Number.isFinite(d.z) && typeof d.p === 'string' && isPage(d.p);
 
-const REFUSED = ['Open your Paperclip from StackRun', 'This link works once, for about a minute. Go back to the page where you started your Paperclip and open it from there.'];
-const OPENING = ['Opening your Paperclip', 'It is almost ready. This page opens it by itself.'];
+const refusedOf = (what) => [`Open your ${what} from StackRun`, `This link works once, for about a minute. Go back to the page where you started your ${what} and open it from there.`];
+const openingOf = (what) => [`Opening your ${what}`, 'It is almost ready. This page opens it by itself.'];
 const escaped = (value) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---- what is kept over a restart
@@ -115,17 +118,19 @@ function answerBack(req, res, name) {
 const opensPage = (req) => req.method === 'GET' && /text\/html/.test(req.headers.accept) && !/^\/+api([/?]|$)/i.test(req.url)
   && !/^(i?frame|embed|object)$/.test(req.headers['sec-fetch-dest']) && kept() !== null;
 
-// The page with that script before its last </body>, every other byte as it was.
-function putScript(body) {
+// The page with that script before its last </body>, every other byte as it was. team: with the words above too.
+function putScript(body, team) {
   const at = body.toString('latin1').toLowerCase().lastIndexOf('</body>');
-  return at < 0 ? body : Buffer.concat([body.subarray(0, at), LINE, body.subarray(at)]);
+  return at < 0 ? body : Buffer.concat([body.subarray(0, at), ...(team ? [MEANWHILE] : []), LINE, body.subarray(at)]);
 }
 
-// target: where Paperclip listens. limit: how long one call to it may take, in ms. notice: front.js's own page.
-function front({ target, limit, notice }) {
+// target: where Paperclip listens. limit: how long one call to it may take, in ms. notice: front.js's own page. team: what
+// scripts/team.js makes, for an app that comes with one.
+function front({ target, limit, notice, team }) {
   const hash = process.env.PAPERCLIP_OWNER_TOKEN_SHA256 || '';
   if (!/^[0-9a-f]{64}$/.test(hash)) return Object.assign(() => false, { opensPage: () => false, putScript });
   const address = process.env.PAPERCLIP_PUBLIC_URL || `https://${process.env.DP_HOSTNAME}`;
+  const what = team ? 'AI team' : 'Paperclip';
   const started = Date.now();
   // The random value of each ticket used, until that ticket is too old to be taken anyway.
   const saved = readUsed();
@@ -176,7 +181,7 @@ function front({ target, limit, notice }) {
   const refuse = (res, why, data) => {
     log(`refused: ${why}`);
     const page = typeof data?.p === 'string' && isPage(data.p) ? data.p : kept()?.page;
-    const [title, text] = REFUSED;
+    const [title, text] = refusedOf(what);
     notice(res, [title, page ? `${text}</p><p><a style="color:inherit" href="${escaped(page)}">Back to StackRun</a>` : text], 403, false);
   };
   const send = (res, location, cookies) => {
@@ -233,6 +238,8 @@ function front({ target, limit, notice }) {
       return 'own';
     }
     if (!hasOwner) {
+      // First, so that they are the owner of a company they are in.
+      await team?.handOver(session.json.user.id);
       const taken = await ask(visitor, `/api/invites/${encodeURIComponent(t)}/accept`, { requestType: 'human' }, session.cookies);
       // owner-link.sh stores the invitation a moment after Paperclip is up.
       if (taken.status === 404) {
@@ -262,11 +269,13 @@ function front({ target, limit, notice }) {
     let result = 'wait';
     let up = false;
     try {
+      // Asked before Paperclip: while the team is being loaded, whoever loads it looks like an owner.
+      const whole = !team || await team.loaded();
       const health = await ask(req.headers, '/api/health');
       const state = health.status === 200 && health.json?.bootstrapStatus;
       if (state === 'ready' || state === 'bootstrap_pending') {
         up = true;
-        if (note(data)) result = await signIn(req.headers, data, state === 'ready');
+        if (whole && note(data)) result = await signIn(req.headers, data, state === 'ready');
       }
     } catch (error) {
       log(`Paperclip did not answer: ${error.code || error.message}`);
@@ -274,10 +283,10 @@ function front({ target, limit, notice }) {
     if (result === 'wait') {
       // Nothing was opened, so the ticket is still good: the waiting page asks this address again by itself.
       if (used.delete(data.n)) keepUsed();
-      return notice(res, up ? OPENING : undefined);
+      return notice(res, up ? openingOf(what) : undefined);
     }
     keep(data);
-    return result === 'own' ? send(res, '/auth') : send(res, '/', result);
+    return result === 'own' ? send(res, '/auth') : send(res, team ? await team.open(data.g) : '/', result);
   }
 
   // The door. Whatever is not a good message gets the same short answer.
@@ -328,7 +337,7 @@ function front({ target, limit, notice }) {
     }
     return true;
   };
-  return Object.assign(answer, { opensPage, putScript });
+  return Object.assign(answer, { opensPage, putScript: (body) => putScript(body, team) });
 }
 
-module.exports = { seal, open, password, front };
+module.exports = { keyFrom, seal, open, password, front };

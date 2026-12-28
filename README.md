@@ -123,7 +123,7 @@ DevPanel can make this app with an AI key of its own. A Paperclip that StackRun 
 
 - **AI key.** Each organization gets a connection named "Included with this app" as soon as it is made, so Paperclip's "Connect a model" has a key to offer: choose **Claude**, then `claude-haiku-5-5`, then **Connect**. The app makes this connection once for each organization (`scripts/ai-key.js`); if you delete it or switch it off, it does not come back. Agents without any connection work on the app's key too.
 - **The model.** Paperclip's own default is `claude-opus-5-5`, which would use up the key's limit much sooner. So an agent on this connection whose model is left at "Default" gets `claude-haiku-5-5`, within a second when you add it and within half a minute when another agent does. Another model that you choose for an agent stays.
-- **Your own AI key.** Connect it in Paperclip and select it for the agent: that agent then uses your key and your provider. Agents for which you do not select it stay on the app's key. A key you type into an agent's environment by hand also needs `ANTHROPIC_BASE_URL` there (`https://api.anthropic.com` for Anthropic itself), because otherwise the app's address for AI stays.
+- **Your own AI key.** An app with a team has a page for it (see "Give it a team of agents"). In any other, connect it in Paperclip and select it for the agent: that agent then uses your key and your provider. Agents for which you do not select it stay on the app's key. A key you type into an agent's environment by hand also needs `ANTHROPIC_BASE_URL` there (`https://api.anthropic.com` for Anthropic itself), because otherwise the app's address for AI stays.
 - **A new key for the app.** Change `DP_AI_VIRTUAL_KEY` in the app's settings and press **Apply Configuration**: it goes into the same connection. A new `DP_AI_BASE_URL` gives a new connection, which you then select for the agents that are there.
 - **Subscriptions only.** In an organization's settings, **AI billing policy** can be set to **Subscription only**. The app's key counts as a paid key, so agents on it stop working until you allow API keys there again. The memory goes on.
 - **Your own key for the whole app.** When the app's settings have any of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK` or `CLAUDE_CODE_USE_VERTEX`, the app's key is not used at all, and no connection is made. One that was made before stays until you delete it.
@@ -193,6 +193,29 @@ What became of a message that was taken is asked with `state`, as in `{"answer":
 
 The address and the token are in `.paperclip/memory-door.json`, which only the app's own user can read and which is kept over a restart and a pause. A Hindsight given this way is asked every 30 seconds, however long it did not answer. Its state is in `/api/health` as for any other (see "Is it working").
 
+### Give it a team of agents
+
+Whoever makes the app can have a team wait in it: a company with agents, a project and tasks, which belongs to the first person who comes in with a ticket (see above). Without these settings, and in an app without `PAPERCLIP_OWNER_TOKEN_SHA256`, nothing of this happens.
+
+| Name | Value |
+|---|---|
+| `PAPERCLIP_TEAM_DIR` | the folder with the team, in the form in which Paperclip exports a company (`COMPANY.md`, `.paperclip.yaml`, `agents/`, `projects/`, `tasks/`) |
+| `PAPERCLIP_TEAM_WORK` | the folder in which the project's agents work; it is made if it is not there |
+| `PAPERCLIP_TEAM_HOME` | the address that `{{app}}` in the team's files stands for |
+| `PAPERCLIP_TEAM_OWN_KEY` | `off` for a trial that shall work on its included AI key only: the page for an own key takes none. With anything else, or without it, the page is open |
+
+In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that came with the app (see "An app that comes with its own AI key"), which such an app has to have.
+
+- **Before anybody comes** the team is loaded once, by a technical user that has no password anybody knows. This takes some seconds after Paperclip is up, and costs nothing: the agents are paused. Until it is through, everybody gets the page that says Paperclip is starting, and `ownerInvite` is `pending`, or `failed` when the owner's invitation could not be stored: then nothing is loaded before a restart. A load that was cut off is taken away and done again at the next start. A team that is there is never touched, whatever became of it.
+- **Until the first ticket** the app's address shows only a page that says to open the team from StackRun, and passes nothing on to Paperclip but the question at `/api/health`: Paperclip lets everybody who reaches it make an account. For the same reason the Paperclip of such an app listens inside its own pod only (`PAPERCLIP_BIND=loopback`), and the technical user's address is one that only this app can work out.
+- **The first ticket** gives the technical user's place in the company to its person, sets the agents going and opens the first task that is not done. To set an agent going, Paperclip asks the AI one short question. The agent that has nobody above it is asked last, when the others are awake or after 10 seconds, so that there is somebody for the work it hands on. What the person wrote meanwhile is started as soon as it is awake. Agents for which the AI refuses the question are asked again once a minute.
+- **After a pause or a restart** no agent goes on by itself. What was running is closed, its task goes back to "Backlog", and a comment in the task starts it again. An app without a team keeps Paperclip's own behaviour.
+- **A task that Paperclip leaves lying** goes on within a minute. Paperclip wakes an agent when the task it waits for is done, but refuses that when the other agent has not quite ended, and may then not come back to it. The app looks for such tasks and starts them again. A task that waits for something else is left alone.
+- **How the team is** a program in the same pod can ask with `GET http://127.0.0.1:<PORT>/_stackrun/team`. The answer is `{"loaded": true or false, "key": "included" or "own", "trouble": ..., "ownKey": true or false}`. `loaded` is true from the moment `ownerInvite` in `/api/health` is `stored`, and stays so once it is `owned`; while Paperclip does not answer, as after a restart, it is false. `trouble` is `null`, or the reason why the agents do not work: "not started" (the agent that leads the others is still off: the AI has refused its first question, or not answered it for a minute), "dollar" (the budget of the included key is used up), "refused" or "no money" (what the provider said of the key when a task last used it). `ownKey` is false when `PAPERCLIP_TEAM_OWN_KEY` is `off`. Anybody else gets a 404.
+- **A key of its owner's own.** The page "Use your own key", `/_stackrun/key`, puts all of the team's agents on a key of Anthropic or OpenRouter, from their next task on and without a restart. A ticket that holds `g`: `"key"` leads there. The key is first checked at its provider, by a question that costs nothing, and nothing changes when it is refused. The page also takes the key out again: it is then deleted here, and the team works on the included one. The page opens only for the person the team belongs to. An agent that this person has put on another connection in Paperclip stays on that. With `PAPERCLIP_TEAM_OWN_KEY=off` the address only says that the trial works on its included dollar, what is sent to it is not read, and such a ticket leads to the open task. Paperclip's own settings are not closed by it.
+
+`scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out.
+
 ## Pausing
 
 Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
@@ -202,7 +225,7 @@ Pausing keeps everything Paperclip stores. Accounts and companies are in Postgre
 At each start, `.logs/paperclip.log` gets a line that says which version runs, which Paperclip is in it, and where you read what changed:
 
 ```
-[starter] paperclip-app 1.1.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
+[starter] paperclip-app 1.2.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
 ```
 
 `cat VERSION` in the app's folder shows the version that the next start runs. An app without that file is from before 1.0.0. Nothing tells you that a newer version is out: look at the [releases page](https://github.com/devpanel/paperclip-app/releases).
@@ -236,10 +259,10 @@ Everything here is typed in the code editor's terminal, in the app's folder.
    ```
 
    The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
-2. Get the version. For another one than 1.1.0, put its number in both places:
+2. Get the version. For another one than 1.2.0, put its number in both places:
 
    ```bash
-   git fetch https://github.com/devpanel/paperclip-app.git tag v1.1.0 && git reset --keep v1.1.0
+   git fetch https://github.com/devpanel/paperclip-app.git tag v1.2.0 && git reset --keep v1.2.0
    ```
 
    The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.
@@ -282,3 +305,5 @@ DevPanel runs `.devpanel/custom_package_installer.sh` each time the container st
 - `scripts/start.sh` installs Paperclip when needed and runs it on the next port. It connects to PostgreSQL with encryption, which DevPanel's database servers require; set `PGSSLMODE=disable` for a server without it.
 
 An app that has, or had, the two memory values, or was made with an owner token, also gets `scripts/memory.sh`. Without the values it waits for a memory to come through the door. Then it waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.
+
+An app with a team gets `scripts/team.sh`, which loads it and is then done. In such an app `scripts/start.sh` also closes what was running when the app stopped, before it starts Paperclip.

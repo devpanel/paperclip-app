@@ -2,6 +2,17 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
+## 1.2.0 (not released yet)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.1.0.
+
+By hand: nothing more than the usual update. The way back to 1.1.0 needs nothing in an app without a team: no data changes. An app with a team stays on this version, 1.1.0 does not know teams.
+
+New since 1.1.0:
+
+- Whoever makes the app can have a team of agents wait in it, with a project and a first task, for the first person who comes in with a ticket (see "Give it a team of agents" in the README). An app without `PAPERCLIP_TEAM_DIR` stays as it was.
+- The owner of such a team can put it on an AI key of their own, from Anthropic or OpenRouter, and take that out again, on one page and without a restart, unless `PAPERCLIP_TEAM_OWN_KEY` is `off`. When the included budget is used up, or a provider refuses a key or finds no money on it, the app can say so.
+
 ## 1.1.0 (2026-12-28)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.0.1.
