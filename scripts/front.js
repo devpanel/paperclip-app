@@ -84,7 +84,12 @@ function rewritten(rawHeaders, body) {
 function health(req, res) {
   // A limit reached halfway fails both the request and the answer: the notice is sent once.
   const fail = () => { if (!res.headersSent) sendNotice(res); };
-  const up = http.get({ ...target, path: req.url, headers: whole(req.headers), signal: AbortSignal.timeout(healthLimit) }, (answer) => {
+  // It is sent on without a body. With a word of one Paperclip would take the start of the next request for it, and what a
+  // stranger wrote into that would pass as a request of ours.
+  const headers = whole(req.headers);
+  delete headers['content-length'];
+  delete headers['transfer-encoding'];
+  const up = http.get({ ...target, path: req.url, headers, signal: AbortSignal.timeout(healthLimit) }, (answer) => {
     const parts = [];
     answer.on('data', (part) => parts.push(part));
     answer.on('error', fail);
