@@ -121,8 +121,9 @@ function putScript(body) {
   return at < 0 ? body : Buffer.concat([body.subarray(0, at), LINE, body.subarray(at)]);
 }
 
-// target: where Paperclip listens. limit: how long one call to it may take, in ms. notice: front.js's own page.
-function front({ target, limit, notice }) {
+// target: where Paperclip listens. limit: how long one call to it may take, in ms. notice: front.js's own page. team: what
+// scripts/team.js makes, for an app that comes with one.
+function front({ target, limit, notice, team }) {
   const hash = process.env.PAPERCLIP_OWNER_TOKEN_SHA256 || '';
   if (!/^[0-9a-f]{64}$/.test(hash)) return Object.assign(() => false, { opensPage: () => false, putScript });
   const address = process.env.PAPERCLIP_PUBLIC_URL || `https://${process.env.DP_HOSTNAME}`;
@@ -233,6 +234,8 @@ function front({ target, limit, notice }) {
       return 'own';
     }
     if (!hasOwner) {
+      // First, so that they are the owner of a company they are in.
+      await team?.handOver(session.json.user.id);
       const taken = await ask(visitor, `/api/invites/${encodeURIComponent(t)}/accept`, { requestType: 'human' }, session.cookies);
       // owner-link.sh stores the invitation a moment after Paperclip is up.
       if (taken.status === 404) {
@@ -262,11 +265,13 @@ function front({ target, limit, notice }) {
     let result = 'wait';
     let up = false;
     try {
+      // Asked before Paperclip: while the team is being loaded, whoever loads it looks like an owner.
+      const whole = !team || await team.loaded();
       const health = await ask(req.headers, '/api/health');
       const state = health.status === 200 && health.json?.bootstrapStatus;
       if (state === 'ready' || state === 'bootstrap_pending') {
         up = true;
-        if (note(data)) result = await signIn(req.headers, data, state === 'ready');
+        if (whole && note(data)) result = await signIn(req.headers, data, state === 'ready');
       }
     } catch (error) {
       log(`Paperclip did not answer: ${error.code || error.message}`);
@@ -277,7 +282,7 @@ function front({ target, limit, notice }) {
       return notice(res, up ? OPENING : undefined);
     }
     keep(data);
-    return result === 'own' ? send(res, '/auth') : send(res, '/', result);
+    return result === 'own' ? send(res, '/auth') : send(res, team ? await team.open() : '/', result);
   }
 
   // The door. Whatever is not a good message gets the same short answer.

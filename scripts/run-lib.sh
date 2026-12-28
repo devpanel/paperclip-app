@@ -6,6 +6,11 @@ uses_app_key() {
   [ -n "$DP_AI_VIRTUAL_KEY" ] && [ -n "$DP_AI_BASE_URL" ] && [ -z "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN$ANTHROPIC_BASE_URL$ANTHROPIC_MODEL$CLAUDE_CODE_OAUTH_TOKEN$CLAUDE_CODE_USE_BEDROCK$CLAUDE_CODE_USE_VERTEX" ]
 }
 
+# Whether the app comes with a team in a folder. Only the person StackRun sends can be given it, so not without an owner token.
+has_team() {
+  [ -n "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ]
+}
+
 # Seconds to wait after the Nth quick stop in a row: 10, 20, 40 ... up to 300.
 retry_wait() {
   local base=${RETRY_BASE:-10} cap=${RETRY_CAP:-300} n=$1 w

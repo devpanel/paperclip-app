@@ -6,10 +6,13 @@ const http = require('http');
 const net = require('net');
 const memory = require('./memory-state.js');
 const enter = require('./enter.js');
+const teamOf = require('./team.js');
 const { NEWS } = require('./ai-key.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const target = { host: '127.0.0.1', port: PORT + 1 };
+// As has_team in scripts/run-lib.sh.
+const team = process.env.PAPERCLIP_TEAM_DIR && process.env.PAPERCLIP_OWNER_TOKEN_SHA256 ? teamOf(target) : null;
 
 function notice() {
   if (!process.env.PGHOST) {
@@ -50,8 +53,10 @@ function whenOwnerMissing(yes, no) {
 // the file: after a restart with another token, what was stored before is not the invitation now waited for.
 // bootstrapInviteActive is Paperclip's word on whether any owner invitation is open. False: ours expired. True alone
 // is not enough, because Paperclip's own setup can make one too, and nobody was given that link.
+// `loaded`: false while a team is being loaded. Whoever loads it looks like an owner for a moment, and nobody is let in yet.
 const stored = `stored ${process.env.PAPERCLIP_OWNER_TOKEN_SHA256 || 'own link'}`;
-function ownerInvite(health) {
+function ownerInvite(health, loaded) {
+  if (!loaded) return 'pending';
   if (health.bootstrapStatus === 'ready') return 'owned';
   let state = '';
   try { state = fs.readFileSync('.owner-invite', 'utf8').trim(); } catch { /* nothing written yet */ }
@@ -81,7 +86,7 @@ function rewritten(rawHeaders, body) {
 }
 
 // Paperclip's health answer with ownerInvite and the state of the memory added. Anything but a 200 with a JSON object goes on as it came.
-function health(req, res) {
+function health(req, res, loaded = true) {
   // A limit reached halfway fails both the request and the answer: the notice is sent once.
   const fail = () => { if (!res.headersSent) sendNotice(res); };
   const up = http.get({ ...target, path: req.url, headers: whole(req.headers), signal: AbortSignal.timeout(healthLimit) }, (answer) => {
@@ -94,7 +99,7 @@ function health(req, res) {
       let json;
       try { json = JSON.parse(body); } catch { /* not JSON */ }
       if (answer.statusCode === 200 && json && typeof json === 'object' && !Array.isArray(json)) {
-        body = Buffer.from(JSON.stringify({ ...json, ownerInvite: ownerInvite(json), ...memory.answer('.memory.json') }));
+        body = Buffer.from(JSON.stringify({ ...json, ownerInvite: ownerInvite(json, loaded), ...memory.answer('.memory.json') }));
         head = rewritten(head, body);
       }
       res.writeHead(answer.statusCode, answer.statusMessage, head);
@@ -147,16 +152,21 @@ function pass(req, res) {
 }
 
 // StackRun's way in, for an app made with an owner token.
-const entered = enter.front({ target, limit: healthLimit, notice: sendNotice });
+const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team });
 
 const server = http.createServer((req, res) => {
-  if (entered(req, res)) return undefined;
+  if (team?.answer(req, res) || entered(req, res)) return undefined;
   // Paperclip takes this path in any case and with a slash at its end.
-  if (req.method === 'GET' && /^\/api\/health\/?(\?|$)/i.test(req.url)) return health(req, res);
+  if (req.method === 'GET' && /^\/api\/health\/?(\?|$)/i.test(req.url)) return team ? team.loaded().then((loaded) => health(req, res, loaded)) : health(req, res);
   const opensHome = req.method === 'GET' && /^\/(\?|$)/.test(req.url) && /text\/html/.test(req.headers.accept);
   if (!opensHome) return pass(req, res);
-  return whenOwnerMissing(() => sendNotice(res, ownerNotice, 200), () => pass(req, res));
+  if (team) return team.loaded().then((loaded) => (loaded ? home(req, res) : sendNotice(res)));
+  return home(req, res);
 });
+
+function home(req, res) {
+  whenOwnerMissing(() => sendNotice(res, ownerNotice, 200), () => pass(req, res));
+}
 
 // WebSockets: send the request on as it came and join the two connections.
 server.on('upgrade', (req, socket, head) => {

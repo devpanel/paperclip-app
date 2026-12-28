@@ -168,4 +168,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { setup, NEWS };
+module.exports = { setup, NAME, NEWS };

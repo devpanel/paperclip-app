@@ -193,6 +193,25 @@ What became of a message that was taken is asked with `state`, as in `{"answer":
 
 The address and the token are in `.paperclip/memory-door.json`, which only the app's own user can read and which is kept over a restart and a pause. A Hindsight given this way is asked every 30 seconds, however long it did not answer. Its state is in `/api/health` as for any other (see "Is it working").
 
+### Give it a team of agents
+
+Whoever makes the app can have a team wait in it: a company with agents, a project and tasks, which belongs to the first person who comes in with a ticket (see above). Without these settings, and in an app without `PAPERCLIP_OWNER_TOKEN_SHA256`, nothing of this happens.
+
+| Name | Value |
+|---|---|
+| `PAPERCLIP_TEAM_DIR` | the folder with the team, in the form in which Paperclip exports a company (`COMPANY.md`, `.paperclip.yaml`, `agents/`, `projects/`, `tasks/`) |
+| `PAPERCLIP_TEAM_WORK` | the folder in which the project's agents work; it is made if it is not there |
+| `PAPERCLIP_TEAM_HOME` | the address that `{{app}}` in the team's files stands for |
+
+In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that came with the app (see "An app that comes with its own AI key"), which such an app has to have.
+
+- **Before anybody comes** the team is loaded once, by a technical user that has no password anybody knows. This takes some seconds after Paperclip is up, and costs nothing: the agents are paused. Until it is through, everybody gets the page that says Paperclip is starting, and `ownerInvite` is `pending`. A load that was cut off is taken away and done again at the next start. A team that is there is never touched, whatever became of it.
+- **The first ticket** gives the technical user's place in the company to its person, sets the agents going and opens the first task that is not done. To set an agent going, Paperclip asks the AI one short question. When the AI does not answer it, the agents are asked again once a minute, and what the person wrote meanwhile is started then.
+- **After a pause or a restart** no agent goes on by itself. What was running is closed, its task goes back to "Backlog", and a comment in the task starts it again. An app without a team keeps Paperclip's own behaviour.
+- **How the team is** a program in the same pod can ask with `GET http://127.0.0.1:<PORT>/_stackrun/team`. The answer is `{"loaded": true or false, "key": "included" or "own", "trouble": null or "not started"}`. `loaded` is true from the moment `ownerInvite` in `/api/health` is `stored`, and stays so once it is `owned`. Anybody else gets a 404.
+
+`scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out.
+
 ## Pausing
 
 Pausing keeps everything Paperclip stores. Accounts and companies are in PostgreSQL; settings, files, installed plugins and the sign-in secret are in `.paperclip/`, which git ignores. After resuming, Paperclip takes one to two minutes to start.
@@ -282,3 +301,5 @@ DevPanel runs `.devpanel/custom_package_installer.sh` each time the container st
 - `scripts/start.sh` installs Paperclip when needed and runs it on the next port. It connects to PostgreSQL with encryption, which DevPanel's database servers require; set `PGSSLMODE=disable` for a server without it.
 
 An app that has, or had, the two memory values, or was made with an owner token, also gets `scripts/memory.sh`. Without the values it waits for a memory to come through the door. Then it waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.
+
+An app with a team gets `scripts/team.sh`, which loads it and is then done. In such an app `scripts/start.sh` also closes what was running when the app stopped, before it starts Paperclip.

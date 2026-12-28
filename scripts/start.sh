@@ -33,6 +33,7 @@ if [ "$(cat .installed 2>/dev/null)" != "$want" ] || ! loads 2> /dev/null; then
   echo "$want" > .installed
 fi
 echo "[starter] paperclip-app $(cat VERSION), Paperclip $(present). What changed: https://github.com/devpanel/paperclip-app/releases"
+has_team && node scripts/team-db.js
 export PORT=$PAPERCLIP_PORT
 # Agents' commands get Paperclip's environment: the memory's token is only for scripts/memory.js.
 unset PAPERCLIP_MEMORY_URL PAPERCLIP_MEMORY_TOKEN
