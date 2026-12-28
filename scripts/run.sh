@@ -19,6 +19,12 @@ fi
 if uses_app_key; then
   (while true; do bash scripts/ai-key.sh; echo "[starter] the AI key's setup stopped, again in 30 s"; sleep 30; done) &
 fi
+# Looks whether that key is used up, in an app that StackRun made. What was found counts no more once Claude works on another.
+if uses_app_key && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ]; then
+  (while true; do bash scripts/used-up.sh; echo "[starter] the look at the included budget stopped, again in 30 s"; sleep 30; done) &
+else
+  rm -f .paperclip/used-up.json
+fi
 if has_team; then
   # The 30 s are chosen, not measured.
   (until bash scripts/team.sh; do echo "[starter] team: tried again in 30 s"; sleep 30; done) &

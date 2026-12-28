@@ -127,6 +127,7 @@ DevPanel can make this app with an AI key of its own. A Paperclip that StackRun 
 - **A new key for the app.** Change `DP_AI_VIRTUAL_KEY` in the app's settings and press **Apply Configuration**: it goes into the same connection. A new `DP_AI_BASE_URL` gives a new connection, which you then select for the agents that are there.
 - **Subscriptions only.** In an organization's settings, **AI billing policy** can be set to **Subscription only**. The app's key counts as a paid key, so agents on it stop working until you allow API keys there again. The memory goes on.
 - **Your own key for the whole app.** When the app's settings have any of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK` or `CLAUDE_CODE_USE_VERTEX`, the app's key is not used at all, and no connection is made. One that was made before stays until you delete it.
+- **When its budget is used up.** The gateway then refuses the agents' work, which Paperclip shows only after some minutes and without a word of the budget. So an app that another program made (see below) looks for itself, from the moment its owner first came in with a ticket: while an agent works on the app's key, and once after the last one stopped, it asks the gateway every 15 seconds for its list of models, which costs nothing and is refused as well. A failed run that names the budget says it too, for a gateway that gives the list all the same. From then on every task on which somebody works gets one notice, "The AI work included with this app is used up, so the agents cannot go on", which starts no agent, and the program that made the app is told (`ai`, under "Give a running app its memory"). `scripts/used-up.js` does this and keeps what it knows in `.paperclip/used-up.json`, without the key. A new `DP_AI_VIRTUAL_KEY` begins anew.
 
 ## Creating it from another program
 
@@ -167,7 +168,7 @@ The answer is JSON and always has `answer`. It is not sealed and holds no token.
 | Status | `answer` | Meaning |
 |---|---|---|
 | 200 | `taken` | The app does it now. Sent again for the memory the app has already, it changes nothing |
-| 200 | `state` | How the memory stands, in the fields below |
+| 200 | `state` | How the memory and the app stand, in the fields below |
 | 200 | `own setting` | The app has a memory, or `off`, in its own settings (see "Switch it on"). That wins, and nothing was changed |
 | 200 | `address refused` | Not `https`, a port, a number or a single word as the host, a host that ends in `.svc`, `.local`, `.internal` or `.localhost`, or the app itself. An app whose own address is `localhost` takes these. No app takes an address with a user, a password, a `?` or a `#` part |
 | 403 | `refused` | Not a good message. The reason is in `.logs/paperclip.log`, on a line with `[starter] memory door:` |
@@ -176,8 +177,9 @@ The answer is JSON and always has `answer`. It is not sealed and holds no token.
 
 Any other answer does not come from the door. A page with 404 (`Cannot POST /_stackrun/memory`) means that the app has none: it is older, or has no `PAPERCLIP_OWNER_TOKEN_SHA256`. A page with 503 is such an app while Paperclip is not up. An app with a door answers also then.
 
-What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"]}`:
+What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"],"ai":"on"}`:
 
+- `ai` is about the AI key that came with the app: `on`, or `used up` once its budget is. It is missing when that says nothing about the agents: the app has no such key, they all work on others, or nobody came in with a ticket yet. An app whose memory is an `own setting` says this too.
 - `address` is the Hindsight the app was given, or `null` when it has none from the door.
 - `rows` are this app's rows in the Hindsight's list of banks, one for each organization, oldest first. Empty while there is no organization, no memory, or the app has not looked since the last message.
 - `memory` has the words of `/api/health`, and is never about the Hindsight the app had before:
@@ -214,7 +216,7 @@ In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that
 - **How the team is** a program in the same pod can ask with `GET http://127.0.0.1:<PORT>/_stackrun/team`. The answer is `{"loaded": true or false, "key": "included" or "own", "trouble": ..., "ownKey": true or false}`. `loaded` is true from the moment `ownerInvite` in `/api/health` is `stored`, and stays so once it is `owned`. `trouble` is `null`, or the reason why the agents do not work: "not started" (the AI does not answer their first question), "dollar" (the budget of the included key is used up), "refused" or "no money" (what the provider said of the key when a task last used it). `ownKey` is false when `PAPERCLIP_TEAM_OWN_KEY` is `off`. Anybody else gets a 404.
 - **A key of its owner's own.** The page "Use your own key", `/_stackrun/key`, puts all of the team's agents on a key of Anthropic or OpenRouter, from their next task on and without a restart. A ticket that holds `g`: `"key"` leads there. The key is first checked at its provider, by a question that costs nothing, and nothing changes when it is refused. The page also takes the key out again: it is then deleted here, and the team works on the included one. The page opens only for the person the team belongs to. An agent that this person has put on another connection in Paperclip stays on that. With `PAPERCLIP_TEAM_OWN_KEY=off` the address only says that the trial works on its included dollar, what is sent to it is not read, and such a ticket leads to the open task. Paperclip's own settings are not closed by it.
 
-`scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out.
+`scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out. `scripts/used-up.js` reads its tables as well and writes the notice: let a key be used up with the new one too.
 
 ## Pausing
 
@@ -305,5 +307,7 @@ DevPanel runs `.devpanel/custom_package_installer.sh` each time the container st
 - `scripts/start.sh` installs Paperclip when needed and runs it on the next port. It connects to PostgreSQL with encryption, which DevPanel's database servers require; set `PGSSLMODE=disable` for a server without it.
 
 An app that has, or had, the two memory values, or was made with an owner token, also gets `scripts/memory.sh`. Without the values it waits for a memory to come through the door. Then it waits for Paperclip to be installed, then runs `scripts/memory.js`, which looks after the memory for as long as the app runs, and runs it again if it stops.
+
+An app with an AI key of its own that was made with an owner token also gets `scripts/used-up.sh`, which looks whether that key is used up.
 
 An app with a team gets `scripts/team.sh`, which loads it and is then done. In such an app `scripts/start.sh` also closes what was running when the app stopped, before it starts Paperclip.

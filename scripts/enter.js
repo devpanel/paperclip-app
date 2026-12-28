@@ -1,7 +1,7 @@
 'use strict';
 // The way in from StackRun, without a password: GET /_stackrun/enter?t=<ticket>, and the script that leads back there:
-// GET /_stackrun/state and /_stackrun/back.js. And the door through which StackRun gives the running app its memory:
-// POST /_stackrun/memory. Only for an app made with an owner token. StackRun has the token, the app
+// GET /_stackrun/state and /_stackrun/back.js. And the door through which StackRun gives the running app its memory and asks
+// how it stands: POST /_stackrun/memory. Only for an app made with an owner token. StackRun has the token, the app
 // only its SHA-256, so the app's own settings are not enough to make a ticket: the token itself has to be inside.
 // No line our scripts log holds anything of a ticket, an email or a password. Paperclip's own log is not ours: it names
 // the email of a request it refuses.
@@ -11,6 +11,7 @@ const http = require('http');
 const path = require('path');
 const door = require('./memory-door.js');
 const save = require('./save.js');
+const usedUp = require('./used-up.js');
 
 // A ticket is good for 60 s, and StackRun's clock and ours may differ by 60 s.
 const LIFE = 60000;
@@ -294,6 +295,7 @@ function front({ target, limit, notice, team }) {
     const refused = why || (!note(data) && 'its use cannot be noted');
     if (refused) console.log(`[starter] memory door: refused: ${refused}`);
     const said = refused ? { answer: 'refused' } : door.act(data, address);
+    if (!refused && data.a === 'state') said.ai = usedUp.answer(process.env.DP_AI_VIRTUAL_KEY);
     res.writeHead(refused ? 403 : 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(said));
   }
