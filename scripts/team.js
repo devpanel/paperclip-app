@@ -6,12 +6,13 @@ const actAs = require('./act-as.js');
 const ownKey = require('./own-key.js');
 const { connect } = require('./team-db.js');
 
-// Paperclip asks the AI one short question for each agent before it lets them work: five took 5 s. A person waits this long
-// for it at the most.
+// Paperclip asks the AI one short question for each agent before it lets them work: five took 5 to 23 s on a busy
+// PC with an AI that answers at once. After this long it is said that they are not started: chosen, not measured.
 const WAIT = 10000;
 // What was refused is asked again after a minute, to spare the AI. Where Paperclip goes on asking by itself it is only
 // looked at.
 const AGAIN = 60000;
+// How often it looks for tasks that Paperclip left lying. As the minute above: chosen, not measured.
 const STUCK = 30000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const log = (line) => console.log(`[starter] team: ${line}`);
@@ -31,12 +32,14 @@ module.exports = function team(target, notice) {
     return whole;
   }
 
-  let come = false;
-  // Whether the team has its owner: somebody has come in with a ticket.
-  async function owned() {
-    try {
-      come ||= Boolean(await db().owner());
-    } catch { /* as above */ }
+  let come;
+  // Whether the team has its owner: somebody has come in with a ticket. A no is kept for a second, so that the shared
+  // database is not asked by each request of whoever knocks here: chosen, not measured.
+  function owned() {
+    come ??= (async () => Boolean(await db().owner()))().catch(() => false).then((is) => {
+      if (!is) setTimeout(() => { come = undefined; }, 1000);
+      return is;
+    });
     return come;
   }
 
@@ -100,7 +103,7 @@ module.exports = function team(target, notice) {
 
   // There is a team when whoever asks this front from outside hears so too: Paperclip is up, and its owner is in or can come.
   async function stands() {
-    const health = await fetch(`http://127.0.0.1:${target.port - 1}/api/health`, { signal: AbortSignal.timeout(5000) });
+    const health = await fetch(`http://127.0.0.1:${target.port - 1}/api/health`, { signal: AbortSignal.timeout(5000) }); // chosen, not measured
     if (!['stored', 'owned'].includes((await health.json()).ownerInvite)) return { loaded: false, key: 'included', trouble: null };
     const { own, trouble } = await ownKey.state(db());
     return { loaded: true, key: own ? 'own' : 'included', trouble: late ? 'not started' : trouble };
@@ -122,12 +125,12 @@ module.exports = function team(target, notice) {
     return true;
   }
 
-  // Where a person goes who has come in: the open task, with the agents awake. Or the page for a key, `what` = 'key', where
-  // one is taken: that page is also for when the agents do not wake.
+  // Where a person goes who has come in: the open task, or the page for a key, `what` = 'key', where one is taken. They do
+  // not wait for the agents: what they write before these are awake is started then.
   async function open(what) {
-    if (what === 'key' && ownKey.TAKEN) return ownKey.PATH;
-    await start();
-    return db().place().catch(() => '/');
+    come = Promise.resolve(true);
+    start();
+    return what === 'key' && ownKey.TAKEN ? ownKey.PATH : db().place().catch(() => '/');
   }
 
   return { loaded, owned, answer, open, handOver: (person) => db().handOver(person) };

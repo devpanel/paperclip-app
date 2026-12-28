@@ -29,7 +29,7 @@ function notice() {
 
 // Paperclip's own page for this shows a command to run on the server, which its first user cannot do.
 const editor = `https://cs-${String(process.env.DP_HOSTNAME).replace(/[^\w.:-]/g, '')}`;
-const ownerNotice = team ? ['Open this AI team from StackRun', 'It waits for the person who started it. If that is you, go back to the page where you started it and open it from there: this address alone does not. If somebody else started it, ask them to open it first. After that they can invite you.'] : process.env.PAPERCLIP_OWNER_TOKEN_SHA256 ? ['This Paperclip is waiting for its owner', 'The owner is the person who started it, and runs everything in it. If that is you, open it once from the page where you started it: the button there signs you in as the owner, this address alone does not. If somebody else started it, ask them to open it first. After that they can invite you.'] : ['One last step: make this Paperclip yours', `Paperclip is ready and has no owner yet.</p><ol>
+const ownerNotice = team ? ['Open this AI team from StackRun', 'It waits for the person who started it. If that is you, go back to the page where you started it and open it there: this address alone does not open it. If somebody else started it, ask them to open it first. After that they can invite you.'] : process.env.PAPERCLIP_OWNER_TOKEN_SHA256 ? ['This Paperclip is waiting for its owner', 'The owner is the person who started it, and runs everything in it. If that is you, open it once from the page where you started it: the button there signs you in as the owner, this address alone does not. If somebody else started it, ask them to open it first. After that they can invite you.'] : ['One last step: make this Paperclip yours', `Paperclip is ready and has no owner yet.</p><ol>
 <li>In DevPanel, open this app's overview page. Under Code Editor, copy the password.</li>
 <li><a href="${editor}" target="_blank" rel="noreferrer">Open the code editor</a> and sign in with that password.</li>
 <li>Open the file <b>owner-link.txt</b> there, and open the link in it in your browser. It works once, so do not share it.</li>
@@ -54,13 +54,13 @@ function whenOwnerMissing(yes, no) {
 // bootstrapInviteActive is Paperclip's word on whether any owner invitation is open. False: ours expired. True alone
 // is not enough, because Paperclip's own setup can make one too, and nobody was given that link.
 // `loaded`: false while a team is being loaded. Whoever loads it looks like an owner for a moment, and nobody is let in yet.
+// Without a stored invitation it is never loaded, so "failed" is said then too.
 const stored = `stored ${process.env.PAPERCLIP_OWNER_TOKEN_SHA256 || 'own link'}`;
 function ownerInvite(health, loaded) {
-  if (!loaded) return 'pending';
-  if (health.bootstrapStatus === 'ready') return 'owned';
+  if (loaded && health.bootstrapStatus === 'ready') return 'owned';
   let state = '';
   try { state = fs.readFileSync('.owner-invite', 'utf8').trim(); } catch { /* nothing written yet */ }
-  if (state === stored && health.bootstrapInviteActive !== false) return 'stored';
+  if (loaded && state === stored && health.bootstrapInviteActive !== false) return 'stored';
   return state === 'failed' ? 'failed' : 'pending';
 }
 

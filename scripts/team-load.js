@@ -33,7 +33,7 @@ async function signUp() {
     headers: { 'content-type': 'application/json', origin: new URL(PAPERCLIP_PUBLIC_URL).origin },
     // Nobody ever signs in with it: what this user does later goes by a key.
     body: JSON.stringify({ name: 'StackRun', email: LOADER, password: crypto.randomBytes(24).toString('base64url') }),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(60000), // chosen, not measured
   });
   if (!answer.ok) throw new Error(`sign-up: Paperclip answered ${answer.status}`);
   return (await answer.json()).user.id;
@@ -92,13 +92,14 @@ async function load({ loader, admin, half }) {
 // Null when there is nothing to load. The invitation of the owner to come has to be stored first: owner-invite.js stores
 // none while there is an admin.
 async function ready() {
-  for (;;) {
+  for (let first = true; ; first = false) {
     try {
       const now = await db.load();
       if (now.loaded) return null;
       if (await db.invited(PAPERCLIP_OWNER_TOKEN_SHA256) && (await fetch(`http://127.0.0.1:${PAPERCLIP}/api/health`)).ok) return now;
     } catch { /* Paperclip is still starting, and at its first start has no tables yet */ }
-    await sleep(1000);
+    if (first) log('waits for Paperclip and for the invitation of its owner, which scripts/owner-link.sh stores');
+    await sleep(1000); // chosen, not measured
   }
 }
 
