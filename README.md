@@ -148,6 +148,8 @@ To know when to open it, ask `https://<the app's address>/api/health` and read `
 
 While Paperclip is being installed or started, the answer is a page with status 503, not JSON: ask again later.
 
+A ticket can also lead into the app's VS Code, which DevPanel runs at `https://cs-<the app's address>` behind a password: one that holds `g`: `"code"` gets a page that signs its reader in there by itself. No address, file or log line holds the password, only that one answer, which nothing keeps. VS Code opens on `.paperclip/files-by-task`, a folder of links that is made anew at each press: the files of each task under its number and title, and what an agent wrote outside a task under the agent's name. A task that begins later is in it after the next press. This works also while Paperclip does not run. So that VS Code does not ask whether to trust these files, its setting `security.workspace.trust.enabled` is `false` unless the app has settings for it already. Whether an app can do this is in the answer to `state` below (`editor`); in one that cannot, such a ticket leads to Paperclip.
+
 ### Give a running app its memory
 
 Such a program can also connect the running app to a Hindsight and take it off again, without a restart; what agents are doing goes on, and they have the memory from their next run. It sends `POST https://<the app's address>/_stackrun/memory` from its server. The body is one sealed message as `text/plain`, never as JSON: an app without this door hands it on to Paperclip, which writes the JSON it refuses into its log.
@@ -177,9 +179,10 @@ The answer is JSON and always has `answer`. It is not sealed and holds no token.
 
 Any other answer does not come from the door. A page with 404 (`Cannot POST /_stackrun/memory`) means that the app has none: it is older, or has no `PAPERCLIP_OWNER_TOKEN_SHA256`. A page with 503 is such an app while Paperclip is not up. An app with a door answers also then.
 
-What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"],"ai":"on"}`:
+What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"],"ai":"on","editor":"on"}`:
 
-- `ai` is about the AI key that came with the app: `on`, or `used up` once its budget is. It is missing when that says nothing about the agents: the app has no such key, they all work on others, or nobody came in with a ticket yet. An app whose memory is an `own setting` says this too.
+- `ai` is about the AI key that came with the app: `on`, or `used up` once its budget is. It is missing when that says nothing about the agents: the app has no such key, they all work on others, or nobody came in with a ticket yet. An app whose memory is an `own setting` says this and the next one too.
+- `editor` is `on` when a ticket can lead into VS Code now, and missing when not: the app has none, it asks for no password, it does not run, or the app has a team.
 - `address` is the Hindsight the app was given, or `null` when it has none from the door.
 - `rows` are this app's rows in the Hindsight's list of banks, one for each organization, oldest first. Empty while there is no organization, no memory, or the app has not looked since the last message.
 - `memory` has the words of `/api/health`, and is never about the Hindsight the app had before:
@@ -216,7 +219,7 @@ In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that
 - **How the team is** a program in the same pod can ask with `GET http://127.0.0.1:<PORT>/_stackrun/team`. The answer is `{"loaded": true or false, "key": "included" or "own", "trouble": ..., "ownKey": true or false}`. `loaded` is true from the moment `ownerInvite` in `/api/health` is `stored`, and stays so once it is `owned`. `trouble` is `null`, or the reason why the agents do not work: "not started" (the AI does not answer their first question), "dollar" (the budget of the included key is used up), "refused" or "no money" (what the provider said of the key when a task last used it). `ownKey` is false when `PAPERCLIP_TEAM_OWN_KEY` is `off`. Anybody else gets a 404.
 - **A key of its owner's own.** The page "Use your own key", `/_stackrun/key`, puts all of the team's agents on a key of Anthropic or OpenRouter, from their next task on and without a restart. A ticket that holds `g`: `"key"` leads there. The key is first checked at its provider, by a question that costs nothing, and nothing changes when it is refused. The page also takes the key out again: it is then deleted here, and the team works on the included one. The page opens only for the person the team belongs to. An agent that this person has put on another connection in Paperclip stays on that. With `PAPERCLIP_TEAM_OWN_KEY=off` the address only says that the trial works on its included dollar, what is sent to it is not read, and such a ticket leads to the open task. Paperclip's own settings are not closed by it.
 
-`scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out. `scripts/used-up.js` reads its tables as well and writes the notice: let a key be used up with the new one too.
+`scripts/team-db.js` holds everything that is read and written in Paperclip's own tables for this. When you update Paperclip, go this whole way once with the new one before it goes out. `scripts/used-up.js` and `scripts/task-files.js` read its tables as well, and the first writes the notice: let a key be used up and open VS Code with the new one too.
 
 ## Pausing
 
