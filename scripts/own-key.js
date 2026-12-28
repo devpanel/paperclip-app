@@ -151,6 +151,8 @@ const HEADERS = {
 const KEPT_ALL = 'Nothing was changed.';
 const RESULTS = {
   works: (p) => [`Your ${p} key works. The next task uses it.`, 'A task that has stopped goes on when you write in it.'],
+  // The new key is in use, and the one before it is still kept here.
+  'works-left': (p) => [`Your ${p} key works. The next task uses it.`, 'Your earlier key could not be deleted here yet. Delete it where you made it, if you do not need it any more.'],
   included: () => ['Your team works on the included key again.', 'Your own key was deleted here. Delete it where you made it too, if you do not need it any more.'],
   left: () => ['Your team works on the included key again.', 'Your own key could not be deleted here yet. Delete it where you made it, if you do not need it any more.'],
   refused: (p) => [`${p} does not accept this key.`, `${KEPT_ALL} Copy the whole key once more, or make a new one.`],
@@ -178,8 +180,9 @@ function html({ own, trouble }, { said, from }, { task, home }) {
   // A connection that the owner made in Paperclip has a name of its own.
   const name = using ? PROVIDERS[using].name : 'own';
   const now = own ? NOW[trouble] ?? NOW.own : trouble === 'dollar' ? NOW.dollar : trouble ? NOW.over : NOW.included;
-  const good = ['works', 'included', 'left'].includes(said);
-  const so = said === 'works' ? using && using === from : !good || !using;
+  const works = ['works', 'works-left'].includes(said);
+  const good = works || ['included', 'left'].includes(said);
+  const so = works ? using && using === from : !good || !using;
   const result = so && RESULTS[said]?.(PROVIDERS[from]?.name);
   const chosen = from ?? using ?? 'anthropic';
   const toTask = `<a href="${escaped(task)}">Go to the task</a>`;
@@ -247,7 +250,7 @@ function page({ db, port, changed, notice }) {
     log(back ? 'works on the included key again' : `works on an own key of ${PROVIDERS[from].name}`);
     changed();
     if (back) return [left.length ? 'left' : 'included'];
-    return ['works', from];
+    return [left.length ? 'works-left' : 'works', from];
   }
 
   // One at a time.

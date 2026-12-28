@@ -56,17 +56,14 @@ const queries = (sql) => ({
     return owner;
   },
 
-  // The owner, and those of the team's agents that do not work yet: `call` is what each needs, if anything, `failed`
-  // says that it was tried before, and `leads` that it has nobody above it. What the owner adds is younger than their
-  // role, and an agent they pause has another reason.
-  async asleep() {
-    const owner = await this.owner();
-    if (!owner) return { agents: [] };
-    const agents = await sql`select id, case when pause_reason = 'import' then 'resume' when lifecycle_operation->>'retryRequired' = 'true' then 'lifecycle/retry' end as call,
+  // Those of the team's agents that do not work yet: `call` is what each needs, if anything, `failed` says that it was
+  // tried before, and `leads` that it has nobody above it. What the owner adds is younger than their role, and an agent
+  // they pause has another reason.
+  asleep(owner) {
+    return sql`select id, case when pause_reason = 'import' then 'resume' when lifecycle_operation->>'retryRequired' = 'true' then 'lifecycle/retry' end as call,
         coalesce(lifecycle_operation ?| array['retryRequired', 'verificationFailures'], false) as failed,
         reports_to is null as leads
       from agents where status = 'paused' and coalesce(pause_reason, '') in ('', 'import') and created_at < ${owner.since}`;
-    return { owner: owner.id, agents };
   },
 
   // Tasks that wait for an agent that is awake, in which a person has written, and which nobody has ever begun.
