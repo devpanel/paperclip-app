@@ -10,6 +10,8 @@ const { NAME: INCLUDED } = require('./ai-key.js');
 const save = require('./save.js');
 
 const PATH = '/_stackrun/key';
+// Whoever makes the app can switch it off, for a trial that shall work on its included key only.
+const TAKEN = process.env.PAPERCLIP_TEAM_OWN_KEY !== 'off';
 const PROVIDERS = {
   anthropic: { name: 'Anthropic', keys: 'https://platform.claude.com/settings/keys', begins: 'sk-ant-' },
   openrouter: { name: 'OpenRouter', keys: 'https://openrouter.ai/settings/keys', begins: 'sk-or-', routing: (models) => ({ kind: 'openrouter', protocol: 'messages', auth: 'bearer', models: models.map((id) => ({ id })) }) },
@@ -188,6 +190,7 @@ ${using ? `<form class="quiet" method="post" action="${PATH}"><input type="hidde
 function page({ db, port, changed, notice }) {
   const { origin } = new URL(process.env.PAPERCLIP_PUBLIC_URL);
   const home = process.env.PAPERCLIP_TEAM_HOME;
+  const toApp = `</p><p><a style="color:inherit" href="${escaped(home)}">Back to the app</a>`;
   const log = (line) => console.log(`[starter] team: ${line}`);
 
   // The signed-in person when they own this Paperclip, else null.
@@ -236,7 +239,7 @@ function page({ db, port, changed, notice }) {
     const person = await owner(req);
     // A form on another site is sent with the owner's cookie too, but not with our origin.
     if (!person || (req.method === 'POST' && req.headers.origin !== origin)) {
-      return notice(res, ['This page is for the owner', `It opens only for the person this AI team belongs to. If that is you, open it from the bar at the top of your app.</p><p><a style="color:inherit" href="${escaped(home)}">Back to the app</a>`], 403, false);
+      return notice(res, ['This page is for the owner', `It opens only for the person this AI team belongs to. If that is you, open it from the bar at the top of your app.${toApp}`], 403, false);
     }
     if (req.method === 'POST') {
       const pressed = queue.then(() => press(person, new URLSearchParams(text)));
@@ -254,6 +257,11 @@ function page({ db, port, changed, notice }) {
   // True when the request was for this address.
   return (req, res) => {
     if (!/^\/_stackrun\/key\/?(\?|$)/i.test(req.url)) return false;
+    if (!TAKEN) {
+      // A key that is sent all the same is not even read.
+      notice(res, ['This trial works on its included dollar', `It takes no AI key of your own.${toApp}`], 403, false);
+      return true;
+    }
     answer(req, res).catch((error) => {
       log(`the page for the key failed: ${error.code || error.name}`);
       if (res.headersSent) res.destroy();
@@ -263,4 +271,4 @@ function page({ db, port, changed, notice }) {
   };
 }
 
-module.exports = { PATH, page, state };
+module.exports = { PATH, TAKEN, page, state };

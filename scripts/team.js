@@ -117,15 +117,15 @@ module.exports = function team(target, notice) {
     }
     stands().catch(() => ({ loaded: false, key: 'included', trouble: null })).then((state) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(state));
+      res.end(JSON.stringify({ ...state, ownKey: ownKey.TAKEN }));
     });
     return true;
   }
 
-  // Where a person goes who has come in: the open task, with the agents awake. Or the page for a key, `what` = 'key': that
-  // one is also for when the agents do not wake.
+  // Where a person goes who has come in: the open task, with the agents awake. Or the page for a key, `what` = 'key', where
+  // one is taken: that page is also for when the agents do not wake.
   async function open(what) {
-    if (what === 'key') return ownKey.PATH;
+    if (what === 'key' && ownKey.TAKEN) return ownKey.PATH;
     await start();
     return db().place().catch(() => '/');
   }
