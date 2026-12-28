@@ -19,9 +19,14 @@ const PROVIDERS = {
 const connectionOf = (from) => `Your own key (${PROVIDERS[from].name})`;
 const OURS = Object.keys(PROVIDERS).map(connectionOf);
 
-// The same model has another name at OpenRouter: claude-haiku-5-5 is anthropic/claude-haiku-5.5 there.
+// The same model has another name at OpenRouter: claude-haiku-5-5 is anthropic/claude-haiku-5.5 there. Names of another
+// form, as those with a date, are not guessed.
 const plain = (model) => model.replace(/^anthropic\//, '').replace(/\.(\d+)$/, '-$1');
-const modelAt = (from, model) => (from === 'openrouter' ? `anthropic/${plain(model).replace(/-(\d+)-(\d+)$/, '-$1.$2')}` : plain(model));
+function modelAt(from, model) {
+  if (from !== 'openrouter') return plain(model);
+  if (!/^claude-[a-z]+-\d+(-\d\d?)?$/.test(plain(model))) throw Object.assign(new Error('unknown model'), { json: { code: 'model_not_known' } });
+  return `anthropic/${plain(model).replace(/-(\d+)-(\d+)$/, '-$1.$2')}`;
+}
 
 // ---- what a run says about the key it worked on. By its text: the status differs between versions of the gateway.
 const TROUBLES = [
@@ -32,10 +37,11 @@ const TROUBLES = [
 const troubleIn = (error) => TROUBLES.find(([, words]) => words.test(error))?.[0] ?? null;
 
 // When the key was last changed, and whether the included dollar was used up by then: what a run before that says is not
-// about the key of now.
+// about the key of now. `left`: connections of ours that could not be taken out.
 const KEPT = '.paperclip/team-key.json';
 function kept() {
-  try { return JSON.parse(fs.readFileSync(KEPT, 'utf8')); } catch { return { at: 0, dollar: false }; }
+  const none = { at: 0, dollar: false, left: [] };
+  try { return { ...none, ...JSON.parse(fs.readFileSync(KEPT, 'utf8')) }; } catch { return none; }
 }
 
 async function state(db) {
@@ -46,11 +52,13 @@ async function state(db) {
 
 // ---- the change
 
+const log = (line) => console.log(`[starter] team: ${line}`);
 const known = (from) => (Object.hasOwn(PROVIDERS, from ?? '') ? from : undefined);
 
 const REFUSALS = {
   ai_connection_api_key_rejected: 'refused', ai_connection_billing_required: 'no-money', ai_connection_rate_limited: 'busy',
   ai_connection_provider_unavailable: 'away', ai_connection_verification_timeout: 'away', ai_connection_provider_unreachable: 'away', ai_connection_verification_failed: 'away',
+  model_not_known: 'model',
 };
 
 async function remove(ask, company, connection) {
@@ -60,7 +68,8 @@ async function remove(ask, company, connection) {
   if (secret) await ask('DELETE', `secrets/${secret.id}`);
 }
 
-// Puts the team's agents on this key, or without one on the included key, and takes the one before out.
+// Puts the team's agents on this key, or without one on the included key, and takes the one before out. Answers what could
+// not be taken out: the agents work on the other key all the same.
 async function change(ask, from, apiKey) {
   // The team's company is the first: its owner can make others.
   const [{ id: company }] = (await ask('GET', 'companies')).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
@@ -91,7 +100,14 @@ async function change(ask, from, apiKey) {
     if (from) await remove(ask, company, to);
     throw error;
   }
-  for (const connection of before) await remove(ask, company, connection);
+  const left = [];
+  for (const { id, grantId } of new Map([...kept().left, ...before].map((c) => [c.id, c])).values()) {
+    await remove(ask, company, { id, grantId }).catch((error) => {
+      log(`a key could not be deleted, that is tried again at the next change: ${error.status ?? error.name}`);
+      left.push({ id, grantId });
+    });
+  }
+  return left;
 }
 
 // ---- the page
@@ -136,10 +152,12 @@ const KEPT_ALL = 'Nothing was changed.';
 const RESULTS = {
   works: (p) => [`Your ${p} key works. The next task uses it.`, 'A task that has stopped goes on when you write in it.'],
   included: () => ['Your team works on the included key again.', 'Your own key was deleted here. Delete it where you made it too, if you do not need it any more.'],
+  left: () => ['Your team works on the included key again.', 'Your own key could not be deleted here yet. Delete it where you made it, if you do not need it any more.'],
   refused: (p) => [`${p} does not accept this key.`, `${KEPT_ALL} Copy the whole key once more, or make a new one.`],
   'no-money': (p) => [`There is no money on the ${p} account of this key.`, `${KEPT_ALL} Add some there, then try again.`],
   busy: (p) => [`${p} takes no more questions from this account right now.`, `${KEPT_ALL} Try again in a minute.`],
   away: (p) => [`${p} does not answer right now.`, `${KEPT_ALL} Your key may be fine: try again in a minute.`],
+  model: () => ['One of your agents works on a model that this page does not know at OpenRouter.', `${KEPT_ALL} Use a key from Anthropic.`],
   failed: () => ['Something went wrong here, not with your key.', `${KEPT_ALL} Try again in a minute.`],
   stuck: () => ['Your key could not be taken out.', 'Try again in a minute.'],
   empty: () => ['Paste your key into the field first.', ''],
@@ -160,9 +178,9 @@ function html({ own, trouble }, { said, from }, { task, home }) {
   // A connection that the owner made in Paperclip has a name of its own.
   const name = using ? PROVIDERS[using].name : 'own';
   const now = own ? NOW[trouble] ?? NOW.own : trouble === 'dollar' ? NOW.dollar : trouble ? NOW.over : NOW.included;
-  const so = said === 'works' ? using && using === from : said !== 'included' || !using;
+  const good = ['works', 'included', 'left'].includes(said);
+  const so = said === 'works' ? using && using === from : !good || !using;
   const result = so && RESULTS[said]?.(PROVIDERS[from]?.name);
-  const good = ['works', 'included'].includes(said);
   const chosen = from ?? using ?? 'anthropic';
   const toTask = `<a href="${escaped(task)}">Go to the task</a>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Use your own key</title><style>${STYLE}</style>
@@ -191,12 +209,12 @@ function page({ db, port, changed, notice }) {
   const { origin } = new URL(process.env.PAPERCLIP_PUBLIC_URL);
   const home = process.env.PAPERCLIP_TEAM_HOME;
   const toApp = `</p><p><a style="color:inherit" href="${escaped(home)}">Back to the app</a>`;
-  const log = (line) => console.log(`[starter] team: ${line}`);
 
   // The signed-in person when they own this Paperclip, else null.
   async function owner(req) {
     const owned = req.headers.cookie && await db().owner();
     if (!owned) return null;
+    // 10 s is chosen, not measured.
     const answer = await fetch(`http://127.0.0.1:${port}/api/auth/get-session`, { headers: { cookie: req.headers.cookie }, signal: AbortSignal.timeout(10000) });
     if (answer.status >= 500) throw new Error(`get-session answered ${answer.status}`);
     const id = (await answer.json().catch(() => null))?.user?.id;
@@ -211,22 +229,25 @@ function page({ db, port, changed, notice }) {
     const from = Object.keys(PROVIDERS).find((id) => key.startsWith(PROVIDERS[id].begins)) ?? known(form.get('from'));
     if (!back) {
       if (!key) return ['empty', from];
+      // Both lengths are chosen, not measured.
       if (!/^[\x21-\x7e]{8,1000}$/.test(key)) return ['shape', from];
       if (!from) return ['from'];
     }
     const was = await state(db());
+    let left;
     try {
-      await actAs({ db: db(), name: 'team key', port }, person, (ask) => change(ask, back ? undefined : from, key));
+      left = await actAs({ db: db(), name: 'team key', port }, person, (ask) => change(ask, back ? undefined : from, key));
     } catch (error) {
       const said = REFUSALS[error.json?.code] ?? (back ? 'stuck' : 'failed');
       // Not Paperclip's words: they could hold what was sent.
       log(`the key was not changed: ${error.json?.code ?? error.status ?? error.name}`);
       return [said, from];
     }
-    save(KEPT, { at: Date.now(), dollar: was.own ? kept().dollar : was.trouble === 'dollar' });
+    save(KEPT, { at: Date.now(), dollar: was.own ? kept().dollar : was.trouble === 'dollar', left });
     log(back ? 'works on the included key again' : `works on an own key of ${PROVIDERS[from].name}`);
     changed();
-    return back ? ['included'] : ['works', from];
+    if (back) return [left.length ? 'left' : 'included'];
+    return ['works', from];
   }
 
   // One at a time.
