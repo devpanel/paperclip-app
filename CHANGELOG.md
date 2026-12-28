@@ -2,6 +2,14 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
+## 1.0.1 (2026-12-28)
+
+Paperclip 2026.1221.0, as in 1.0.0.
+
+By hand: nothing more than the usual update. The way back to 1.0.0 needs nothing: no data changes.
+
+- The page `/api/health` asks Paperclip without the visitor's `Content-Length` and `Transfer-Encoding`. It sends no body on, and with these words Paperclip could take the next request for one.
+
 ## 1.0.0 (2026-12-28)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents. The first version with a number.
