@@ -8,7 +8,10 @@ const { connect } = require('./team-db.js');
 
 // Paperclip asks the AI one short question for each agent before it lets them work: five took 5 to 23 s on a busy
 // PC with an AI that answers at once. After this long it is said that they are not started: chosen, not measured.
-const WAIT = 10000;
+const WAIT = 60000;
+// The agent that leads the others hands work on as soon as it is awake, and Paperclip refuses work for one that is off:
+// so it is asked last. One that stays off holds it up for this long at the most: chosen, not measured.
+const LEAD = 10000;
 // What was refused is asked again after a minute, to spare the AI. Where Paperclip goes on asking by itself it is only
 // looked at.
 const AGAIN = 60000;
@@ -46,49 +49,58 @@ module.exports = function team(target, notice) {
   const as = (person, name, work) => actAs({ db: db(), name, port: target.port }, person, work);
   const begin = (tasks) => async (ask) => { for (const task of tasks) await ask('PATCH', `issues/${task}`, { status: 'todo' }); };
 
-  // One look at the agents that are off. Answers after how long to look again, 0 when there are none. `off`: some were seen;
-  // `late`: and waited for in vain.
-  let off = false;
-  let late = false;
+  // Who is off. `off`: how many were it at the last look.
+  let off = 0;
   async function look() {
-    if (!(await loaded())) return AGAIN;
     const { owner, agents } = await db().asleep();
-    if (!agents.length) {
+    if (agents.length < off) {
       // What was written to them meanwhile started nobody, and Paperclip does not come back to it.
-      const wishes = off ? await db().wishes() : [];
+      const wishes = await db().wishes();
       if (wishes.length) await as(owner, 'team start', begin(wishes));
-      if (off) log('the agents are ready');
-      off = false;
-      late = false;
-      return 0;
+      if (!agents.length) log('the agents are ready');
     }
-    off = true;
-    const calls = agents.filter((agent) => agent.call);
-    if (calls.length) await as(owner, 'team start', async (ask) => { for (const { id, call } of calls) await ask('POST', `agents/${id}/${call}`, {}); });
-    let now;
-    for (let left = WAIT; left > 0; left -= 250) {
-      await sleep(250);
-      now = (await db().asleep()).agents;
-      if (!now.length) return look();
-      if (now.every((agent) => agent.failed)) break;
-    }
-    if (!late) log('the AI did not answer the first question of each agent, it is asked again until it does');
-    late = true;
-    return now.some((agent) => agent.call) ? AGAIN : WAIT;
+    off = agents.length;
+    return { owner, agents };
   }
-  // One look at a time, until nobody is off any more.
-  let looking = null;
+  // Sets those going that are off, the leading one last. Answers after how long to do it again, 0 when nobody is off.
+  // `late`: they were waited for in vain.
+  let late = false;
+  async function wake() {
+    if (!(await loaded())) return AGAIN;
+    let now = await look();
+    const ask = async (leads) => {
+      const calls = now.agents.filter((agent) => agent.call && agent.leads === leads);
+      if (calls.length) await as(now.owner, 'team start', async (send) => { for (const { id, call } of calls) await send('POST', `agents/${id}/${call}`, {}); });
+    };
+    await ask(false);
+    let led = false;
+    for (let left = WAIT; now.agents.length && left > 0; left -= 250) {
+      await sleep(250);
+      now = await look();
+      if (led && now.agents.every((agent) => agent.failed)) break;
+      if (!led && (left <= WAIT - LEAD || now.agents.every((agent) => agent.leads || agent.failed))) {
+        await ask(true);
+        led = true;
+      }
+    }
+    if (now.agents.length && !late) log('the AI did not answer the first question of each agent, it is asked again until it does');
+    late = now.agents.length > 0;
+    if (!late) return 0;
+    return now.agents.some((agent) => agent.call) ? AGAIN : LEAD;
+  }
+  // Once at a time, until nobody is off any more.
+  let waking = null;
   let next;
   const start = () => {
     clearTimeout(next);
-    looking ??= look().catch((error) => {
+    waking ??= wake().catch((error) => {
       log(`the agents could not be set going: ${error.cause?.code || error.code || error.message}`);
       return AGAIN;
     }).then((wait) => {
-      looking = null;
+      waking = null;
       if (wait) next = setTimeout(start, wait);
     });
-    return looking;
+    return waking;
   };
   start();
 
