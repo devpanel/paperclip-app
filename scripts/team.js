@@ -2,6 +2,7 @@
 // The front's part of a team from a folder, which scripts/team-load.js loads: nobody comes in before it is whole, the
 // first person with a ticket gets it, and then its agents are set going. How it stands is said to the program beside this
 // one: GET /_stackrun/team. The page for an AI key of the owner's own is scripts/own-key.js.
+const fs = require('fs');
 const actAs = require('./act-as.js');
 const ownKey = require('./own-key.js');
 const { connect } = require('./team-db.js');
@@ -26,8 +27,13 @@ const log = (line) => console.log(`[starter] team: ${line}`);
 // target: where Paperclip listens. notice: front.js's own page.
 module.exports = function team(target, notice) {
   let connected;
-  // Not before it is asked for: npm may still be bringing the package that it needs.
-  const db = () => { connected ??= connect(); return connected; };
+  // Not before npm is through (see .installed in scripts/start.sh): Node never finds a package again that was asked for
+  // while npm had only half of it on the disk, and this program goes on running.
+  const db = () => {
+    if (!connected && !fs.existsSync('.installed')) throw new Error('npm is still installing');
+    connected ??= connect();
+    return connected;
+  };
 
   // What stays true once it is. A no is kept for a second, so that the shared database is not asked by each request of
   // whoever knocks here: chosen, not measured. No tables yet, or no answer from the database, is a no too.

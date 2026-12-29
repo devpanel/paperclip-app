@@ -2,7 +2,17 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
-## 1.3.0 (not released yet)
+## 1.3.1 (not released yet)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.3.0.
+
+By hand: nothing more than the usual update. The way back to 1.3.0 needs nothing: no data changes.
+
+Repaired since 1.3.0:
+
+- An app with a team could stay at "not ready" after its first start, until it was started again: when somebody asked for it at the moment in which npm was writing the package for the database, that package was never found again.
+
+## 1.3.0 (2026-12-29)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.2.0.
 
