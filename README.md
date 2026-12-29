@@ -232,7 +232,7 @@ Pausing keeps everything Paperclip stores. Accounts and companies are in Postgre
 At each start, `.logs/paperclip.log` gets a line that says which version runs, which Paperclip is in it, and where you read what changed:
 
 ```
-[starter] paperclip-app 1.4.1, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
+[starter] paperclip-app 1.4.2, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
 ```
 
 `cat VERSION` in the app's folder shows the version that the next start runs. An app without that file is from before 1.0.0. Nothing tells you that a newer version is out: look at the [releases page](https://github.com/devpanel/paperclip-app/releases).
@@ -266,10 +266,10 @@ Everything here is typed in the code editor's terminal, in the app's folder.
    ```
 
    The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
-2. Get the version. For another one than 1.4.1, put its number in both places:
+2. Get the version. For another one than 1.4.2, put its number in both places:
 
    ```bash
-   git fetch https://github.com/devpanel/paperclip-app.git tag v1.4.1 && git reset --keep v1.4.1
+   git fetch https://github.com/devpanel/paperclip-app.git tag v1.4.2 && git reset --keep v1.4.2
    ```
 
    The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.
