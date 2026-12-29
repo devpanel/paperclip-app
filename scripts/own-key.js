@@ -211,7 +211,7 @@ ${using ? `<form class="quiet" method="post" action="${PATH}"><input type="hidde
 function page({ db, port, changed, notice }) {
   const { origin } = new URL(process.env.PAPERCLIP_PUBLIC_URL);
   const home = process.env.PAPERCLIP_TEAM_HOME;
-  const toApp = `</p><p><a style="color:inherit" href="${escaped(home)}">Back to the app</a>`;
+  const toApp = home ? `</p><p><a style="color:inherit" href="${escaped(home)}">Back to the app</a>` : '';
 
   // The signed-in person when they own this Paperclip, else null.
   async function owner(req) {
