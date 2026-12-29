@@ -295,4 +295,4 @@ function page({ db, port, changed, notice }) {
   };
 }
 
-module.exports = { PATH, TAKEN, page, state };
+module.exports = { PATH, TAKEN, page, state, troubleIn };

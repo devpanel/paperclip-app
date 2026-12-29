@@ -2,7 +2,18 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
-## 1.2.0 (not released yet)
+## 1.3.0 (not released yet)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.2.0.
+
+By hand: nothing more than the usual update. The way back to 1.2.0 needs nothing: no data changes. The notices that are on tasks by then stay there, the folder with the files of the tasks stays on the disk, and so does the setting with which VS Code trusts the folders it opens.
+
+New since 1.2.0:
+
+- An app that StackRun made looks for itself whether the AI key that came with it is used up, while an agent works. Then every task on which somebody works gets one notice in plain words, which starts no agent, and StackRun is told when it asks how the app stands (see "An app that comes with its own AI key" in the README).
+- StackRun can lead the owner into the app's VS Code without a password, to a folder with the files of each task under its number and title, also while Paperclip does not run (see "Creating it from another program" in the README). An app with a team has no such way.
+
+## 1.2.0 (2026-12-29)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.1.0.
 

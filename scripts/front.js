@@ -5,6 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const memory = require('./memory-state.js');
+const editorOf = require('./editor.js');
 const enter = require('./enter.js');
 const teamOf = require('./team.js');
 const { NEWS } = require('./ai-key.js');
@@ -157,7 +158,8 @@ function pass(req, res) {
 }
 
 // StackRun's way in, for an app made with an owner token.
-const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team });
+// The second address of an app with a team is not an editor's.
+const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team, editor: team ? null : editorOf({ address: editor, notice: sendNotice }) });
 
 const server = http.createServer((req, res) => {
   if (team?.answer(req, res) || entered(req, res)) return undefined;

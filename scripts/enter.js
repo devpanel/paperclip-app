@@ -1,7 +1,7 @@
 'use strict';
 // The way in from StackRun, without a password: GET /_stackrun/enter?t=<ticket>, and the script that leads back there:
-// GET /_stackrun/state and /_stackrun/back.js. And the door through which StackRun gives the running app its memory:
-// POST /_stackrun/memory. Only for an app made with an owner token. StackRun has the token, the app
+// GET /_stackrun/state and /_stackrun/back.js. And the door through which StackRun gives the running app its memory and asks
+// how it stands: POST /_stackrun/memory. Only for an app made with an owner token. StackRun has the token, the app
 // only its SHA-256, so the app's own settings are not enough to make a ticket: the token itself has to be inside.
 // No line our scripts log holds anything of a ticket, an email or a password. Paperclip's own log is not ours: it names
 // the email of a request it refuses.
@@ -11,6 +11,7 @@ const http = require('http');
 const path = require('path');
 const door = require('./memory-door.js');
 const save = require('./save.js');
+const usedUp = require('./used-up.js');
 
 // A ticket is good for 60 s, and StackRun's clock and ours may differ by 60 s.
 const LIFE = 60000;
@@ -30,7 +31,8 @@ const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 // ---- the ticket. StackRun makes it with a copy of keyFrom and seal.
 // "v1." and base64url of: 12 bytes iv, the AES-256-GCM ciphertext, 16 bytes tag. Inside, as JSON:
-// t owner token, e email, z end of the hour (ms), p the trial's page, i made at (ms), n 16 random bytes (base64url).
+// t owner token, e email, z end of the hour (ms), p the trial's page, i made at (ms), n 16 random bytes (base64url), and
+// g where it leads, if not to Paperclip's first page: "code" to VS Code, "key" to the page of scripts/own-key.js.
 // A message for the door is sealed the same way under a word of its own, so that neither can be used as the other. It has
 // t, i and n too, and what scripts/memory-door.js reads.
 const ENTER = 'stackrun enter v1';
@@ -72,6 +74,7 @@ const complete = (d) => typeof d.e === 'string' && d.e.includes('@') && Number.i
 
 const refusedOf = (what) => [`Open your ${what} from StackRun`, `This link works once, for about a minute. Go back to the page where you started your ${what} and open it from there.`];
 const openingOf = (what) => [`Opening your ${what}`, 'It is almost ready. This page opens it by itself.'];
+const CODE_STARTS = ['VS Code is starting', 'This page opens it by itself.'];
 const escaped = (value) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---- what is kept over a restart
@@ -125,8 +128,8 @@ function putScript(body, team) {
 }
 
 // target: where Paperclip listens. limit: how long one call to it may take, in ms. notice: front.js's own page. team: what
-// scripts/team.js makes, for an app that comes with one.
-function front({ target, limit, notice, team }) {
+// scripts/team.js makes, for an app that comes with one. editor: what scripts/editor.js makes, for an app that has one.
+function front({ target, limit, notice, team, editor }) {
   const hash = process.env.PAPERCLIP_OWNER_TOKEN_SHA256 || '';
   if (!/^[0-9a-f]{64}$/.test(hash)) return Object.assign(() => false, { opensPage: () => false, putScript });
   const address = process.env.PAPERCLIP_PUBLIC_URL || `https://${process.env.DP_HOSTNAME}`;
@@ -289,6 +292,19 @@ function front({ target, limit, notice, team }) {
     return result === 'own' ? send(res, '/auth') : send(res, team ? await team.open(data.g) : '/', result);
   }
 
+  // Into VS Code. Paperclip is not asked, so that its owner gets at their files also when it does not start.
+  async function enterEditor(res, data) {
+    const runs = await editor.answers();
+    if (used.has(data.n)) return refuse(res, 'used before', data);
+    if (!runs || !note(data)) {
+      // As in enter(): the ticket is still good.
+      if (used.delete(data.n)) keepUsed();
+      return notice(res, CODE_STARTS);
+    }
+    keep(data);
+    return editor.open(res);
+  }
+
   // The door. Whatever is not a good message gets the same short answer.
   async function takeMessage(req, res) {
     let text = '';
@@ -298,6 +314,10 @@ function front({ target, limit, notice, team }) {
     const refused = why || (!note(data) && 'its use cannot be noted');
     if (refused) console.log(`[starter] memory door: refused: ${refused}`);
     const said = refused ? { answer: 'refused' } : door.act(data, address);
+    if (!refused && data.a === 'state') {
+      said.ai = usedUp.answer(process.env.DP_AI_VIRTUAL_KEY);
+      if (await editor?.answers()) said.editor = 'on';
+    }
     res.writeHead(refused ? 403 : 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(said));
   }
@@ -327,17 +347,17 @@ function front({ target, limit, notice, team }) {
     }
     const ticket = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1)).get('t') || '';
     const { data, why } = read(ticket, ENTER, complete);
+    const failed = (error) => {
+      log(`failed: ${error.name}`);
+      res.destroy();
+    };
     if (why) refuse(res, why, data);
-    else {
-      // One at a time, so that two tickets make one owner.
-      queue = queue.then(() => enter(req, res, data)).catch((error) => {
-        log(`failed: ${error.name}`);
-        res.destroy();
-      });
-    }
+    else if (editor && data.g === 'code') enterEditor(res, data).catch(failed);
+    // One at a time, so that two tickets make one owner.
+    else queue = queue.then(() => enter(req, res, data)).catch(failed);
     return true;
   };
   return Object.assign(answer, { opensPage, putScript: (body) => putScript(body, team) });
 }
 
-module.exports = { keyFrom, seal, open, password, front };
+module.exports = { keyFrom, seal, open, password, escaped, front };
