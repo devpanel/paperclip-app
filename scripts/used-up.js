@@ -10,7 +10,7 @@ const { troubleIn } = require('./own-key.js');
 const save = require('./save.js');
 
 const FILE = '.paperclip/used-up.json';
-const NOTICE = "The AI work included with this app is used up, so the agents cannot go on. Everything here stays open until the app's hour ends.";
+const NOTICE = "The AI work included with this app is used up, so the agents cannot go on. Everything here stays open as long as the app runs.";
 // All three are chosen, not measured.
 const EVERY = 15000;
 const LIMIT = 5000;
@@ -104,6 +104,7 @@ function watch({ sql, key, url, file = FILE, log = (line) => console.log(`[ai ke
 async function main() {
   // Before anybody came in nobody works, and the connection to the database server is closed when nobody does.
   while (!fs.existsSync('.paperclip/entered.json')) await new Promise((ok) => setTimeout(ok, PAUSE));
+  // The times are those of ai-key.js: chosen, not measured.
   const sql = require('postgres')(process.env.DATABASE_URL, { max: 1, connect_timeout: 10, idle_timeout: 5 });
   const look = watch({ sql, key: process.env.DP_AI_VIRTUAL_KEY, url: process.env.DP_AI_BASE_URL });
   let trouble;

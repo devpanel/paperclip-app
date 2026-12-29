@@ -17,7 +17,7 @@ const holds = (folder, atLeast) => {
   try { return fs.readdirSync(folder).length >= atLeast; } catch { return false; }
 };
 
-// What somebody else put in the folder stays.
+// Files and folders that somebody else put there stay. Every link there is ours: one that leads to no task goes.
 async function link(sql) {
   const tasks = await sql`select i.identifier, i.title, w.cwd from issues i join execution_workspaces w on w.id = i.execution_workspace_id
     where w.cwd is not null order by i.created_at`;
@@ -47,6 +47,7 @@ async function link(sql) {
 }
 
 async function main() {
+  // Its two times are chosen, not measured: together they stay within the 5 s that editor.js waits.
   const sql = require('postgres')(process.env.DATABASE_URL, { max: 1, connect_timeout: 3 });
   try {
     await link(sql);

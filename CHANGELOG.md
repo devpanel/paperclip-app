@@ -6,7 +6,7 @@ The newest version first. What a number means, and how an app goes to a version 
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.2.0.
 
-By hand: nothing more than the usual update. The way back to 1.2.0 needs nothing: no data changes. The notices that are on tasks by then stay there, and the folder with the files of the tasks stays on the disk.
+By hand: nothing more than the usual update. The way back to 1.2.0 needs nothing: no data changes. The notices that are on tasks by then stay there, the folder with the files of the tasks stays on the disk, and so does the setting with which VS Code trusts the folders it opens.
 
 New since 1.2.0:
 
