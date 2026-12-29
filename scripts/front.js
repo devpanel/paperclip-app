@@ -8,6 +8,7 @@ const memory = require('./memory-state.js');
 const editorOf = require('./editor.js');
 const enter = require('./enter.js');
 const teamOf = require('./team.js');
+const siteOf = require('./site.js');
 const { NEWS } = require('./ai-key.js');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -161,8 +162,11 @@ function pass(req, res) {
 // Of a team that stands beside an app, which PAPERCLIP_TEAM_HOME names, the second address is not an editor's.
 const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team, editor: team && process.env.PAPERCLIP_TEAM_HOME ? null : editorOf({ address: editor, notice: sendNotice }) });
 
+// The websites of a team that is itself the app. What a team beside another app makes is shown by that app.
+const site = team && process.env.PAPERCLIP_TEAM_WORK && !process.env.PAPERCLIP_TEAM_HOME ? siteOf.front(process.env.PAPERCLIP_TEAM_WORK, process.env.PAPERCLIP_OWNER_TOKEN_SHA256) : null;
+
 const server = http.createServer((req, res) => {
-  if (team?.answer(req, res) || entered(req, res)) return undefined;
+  if (site?.(req, res) || team?.answer(req, res) || entered(req, res)) return undefined;
   // Paperclip takes this path in any case and with a slash at its end.
   if (req.method === 'GET' && /^\/api\/health\/?(\?|$)/i.test(req.url)) return team ? team.loaded().then((loaded) => health(req, res, loaded)) : health(req, res);
   if (team) return team.owned().then((owned) => (owned ? pass(req, res) : closed(req, res)));

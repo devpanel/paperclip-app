@@ -202,7 +202,7 @@ The address and the token are in `.paperclip/memory-door.json`, which only the a
 
 Whoever makes the app can have a team wait in it: a company with agents, a project and tasks, which belongs to the first person who comes in with a ticket (see above). In an app without `PAPERCLIP_OWNER_TOKEN_SHA256` nothing of this happens.
 
-An app that StackRun made has a team without any setting, when an AI key came with it and its settings say nothing about Claude: the seven agents in the folder [team](team). They work in `work/`, which is kept over a restart, and on the included key only. The CEO may hire others. In an app that somebody has opened already, nothing is loaded.
+An app that StackRun made has a team without any setting, when an AI key came with it and its settings say nothing about Claude: the seven agents in the folder [team](team). They work in `work/`, which is kept over a restart, and on the included key only. A website that they make there opens at an address of its own, `/_site/<key>/<its folder>/`, which the CEO names: it needs no sign-in, so its owner can pass it on, and it runs apart from Paperclip. The CEO may hire others. In an app that somebody has opened already, nothing is loaded.
 
 | Name | Value |
 |---|---|

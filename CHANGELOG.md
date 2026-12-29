@@ -11,6 +11,7 @@ By hand: nothing more than the usual update. An app that somebody has opened alr
 New since 1.3.1:
 
 - An app that StackRun made with an AI key opens on a team that is ready to work: a CEO, a product manager, a designer, a developer, a QA tester, a DevOps engineer and a security engineer, with a first task that waits for the owner's wish. The CEO hires somebody when the owner asks for it. `PAPERCLIP_TEAM_DIR=none` leaves the app empty, as it was before (see "Give it a team of agents" in the README).
+- A website that this team made opens with one press, at an address that its owner can pass on.
 - StackRun can lead into VS Code in an app with a team too, unless the team stands beside another app.
 
 ## 1.3.1 (2026-12-29)
