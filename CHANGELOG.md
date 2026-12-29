@@ -10,7 +10,7 @@ By hand: nothing more than the usual update. The way back to 1.3.0 needs nothing
 
 Repaired since 1.3.0:
 
-- An app with a team could stay at "not ready" after its first start, until it was started again: when somebody asked for it at the moment in which npm was writing the package for the database, that package was never found again.
+- An app with a team could go on saying after its first start that the team is not loaded (`ownerInvite` stays `pending`), until it was started again: it had looked for the database's package while npm was still installing, and Node then never found that package again.
 
 ## 1.3.0 (2026-12-29)
 

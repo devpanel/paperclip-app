@@ -27,8 +27,8 @@ const log = (line) => console.log(`[starter] team: ${line}`);
 // target: where Paperclip listens. notice: front.js's own page.
 module.exports = function team(target, notice) {
   let connected;
-  // Not before npm is through (see .installed in scripts/start.sh): Node never finds a package again that was asked for
-  // while npm had only half of it on the disk, and this program goes on running.
+  // Not before npm is through (see .installed in scripts/start.sh): a package that is asked for while npm has only half
+  // of it on the disk is never found again by the same program, seen with Node 24.24.0, and this one goes on running.
   const db = () => {
     if (!connected && !fs.existsSync('.installed')) throw new Error('npm is still installing');
     connected ??= connect();
