@@ -158,8 +158,8 @@ function pass(req, res) {
 }
 
 // StackRun's way in, for an app made with an owner token.
-// The second address of an app with a team is not an editor's.
-const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team, editor: team ? null : editorOf({ address: editor, notice: sendNotice }) });
+// Of a team that stands beside an app, which PAPERCLIP_TEAM_HOME names, the second address is not an editor's.
+const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team, editor: team && process.env.PAPERCLIP_TEAM_HOME ? null : editorOf({ address: editor, notice: sendNotice }) });
 
 const server = http.createServer((req, res) => {
   if (team?.answer(req, res) || entered(req, res)) return undefined;

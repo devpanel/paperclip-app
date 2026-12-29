@@ -2,6 +2,7 @@
 # Keeps Paperclip running: the container's main process is not Paperclip, so nothing else restarts it.
 cd "$APP_ROOT" || exit 1
 . scripts/run-lib.sh || exit 1
+own_team
 rm -f /tmp/paperclip-stops
 # Before anything answers: what is known of a memory from StackRun's door is from before this start.
 [ -f .paperclip/memory-door.json ] && node scripts/memory-state.js start

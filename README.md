@@ -182,7 +182,7 @@ Any other answer does not come from the door. A page with 404 (`Cannot POST /_st
 What became of a message that was taken is asked with `state`, as in `{"answer":"state","memory":"on","address":"https://<the Hindsight>","rows":["paperclip::<id>"],"ai":"on","editor":"on"}`:
 
 - `ai` is about the AI key that came with the app: `on`, or `used up` once its budget is. It is missing when that says nothing about the agents: the app has no such key, they all work on others, or nobody came in with a ticket yet. An app whose memory is an `own setting` says this and the next one too.
-- `editor` is `on` when a ticket can lead into VS Code now, and missing when not: the app has none, it asks for no password, it does not run, or the app has a team.
+- `editor` is `on` when a ticket can lead into VS Code now, and missing when not: the app has none, it asks for no password, it does not run, or the app has a team that stands beside another app.
 - `address` is the Hindsight the app was given, or `null` when it has none from the door.
 - `rows` are this app's rows in the Hindsight's list of banks, one for each organization, oldest first. Empty while there is no organization, no memory, or the app has not looked since the last message.
 - `memory` has the words of `/api/health`, and is never about the Hindsight the app had before:
@@ -200,13 +200,15 @@ The address and the token are in `.paperclip/memory-door.json`, which only the a
 
 ### Give it a team of agents
 
-Whoever makes the app can have a team wait in it: a company with agents, a project and tasks, which belongs to the first person who comes in with a ticket (see above). Without these settings, and in an app without `PAPERCLIP_OWNER_TOKEN_SHA256`, nothing of this happens.
+Whoever makes the app can have a team wait in it: a company with agents, a project and tasks, which belongs to the first person who comes in with a ticket (see above). In an app without `PAPERCLIP_OWNER_TOKEN_SHA256` nothing of this happens.
+
+An app that StackRun made has a team without any setting, when an AI key came with it and its settings say nothing about Claude: the seven agents in the folder [team](team). They work in `work/`, which is kept over a restart, and on the included key only. The CEO may hire others. In an app that somebody has opened already, nothing is loaded.
 
 | Name | Value |
 |---|---|
-| `PAPERCLIP_TEAM_DIR` | the folder with the team, in the form in which Paperclip exports a company (`COMPANY.md`, `.paperclip.yaml`, `agents/`, `projects/`, `tasks/`) |
+| `PAPERCLIP_TEAM_DIR` | `none` for a Paperclip in which nobody waits, or the folder with another team, in the form in which Paperclip exports a company (`COMPANY.md`, `.paperclip.yaml`, `agents/`, `projects/`, `tasks/`) |
 | `PAPERCLIP_TEAM_WORK` | the folder in which the project's agents work; it is made if it is not there |
-| `PAPERCLIP_TEAM_HOME` | the address that `{{app}}` in the team's files stands for |
+| `PAPERCLIP_TEAM_HOME` | for a team that stands beside an app: the app's address, for which `{{app}}` stands in the team's files. Then no ticket leads into VS Code |
 | `PAPERCLIP_TEAM_OWN_KEY` | `off` for a trial that shall work on its included AI key only: the page for an own key takes none. With anything else, or without it, the page is open |
 
 In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that came with the app (see "An app that comes with its own AI key"), which such an app has to have.
@@ -230,7 +232,7 @@ Pausing keeps everything Paperclip stores. Accounts and companies are in Postgre
 At each start, `.logs/paperclip.log` gets a line that says which version runs, which Paperclip is in it, and where you read what changed:
 
 ```
-[starter] paperclip-app 1.3.1, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
+[starter] paperclip-app 1.4.0, Paperclip 2026.1221.0. What changed: https://github.com/devpanel/paperclip-app/releases
 ```
 
 `cat VERSION` in the app's folder shows the version that the next start runs. An app without that file is from before 1.0.0. Nothing tells you that a newer version is out: look at the [releases page](https://github.com/devpanel/paperclip-app/releases).
@@ -264,10 +266,10 @@ Everything here is typed in the code editor's terminal, in the app's folder.
    ```
 
    The middle lines fetch a `pg_dump` as new as the database server: the one in the container image is older and refuses.
-2. Get the version. For another one than 1.3.1, put its number in both places:
+2. Get the version. For another one than 1.4.0, put its number in both places:
 
    ```bash
-   git fetch https://github.com/devpanel/paperclip-app.git tag v1.3.1 && git reset --keep v1.3.1
+   git fetch https://github.com/devpanel/paperclip-app.git tag v1.4.0 && git reset --keep v1.4.0
    ```
 
    The address is in the command because DevPanel can remove it from the app's git. If you edited a file that the version changes too, git says so and changes nothing. What you committed in the app's folder is left out as well, and git does not say so: `git branch mine` before the command keeps it.

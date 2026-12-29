@@ -2,7 +2,18 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
-## 1.3.1 (not released yet)
+## 1.4.0 (not released yet)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.3.1.
+
+By hand: nothing more than the usual update. An app that somebody has opened already keeps what is in it, and gets no team. The way back to 1.3.1 needs nothing: no data changes.
+
+New since 1.3.1:
+
+- An app that StackRun made with an AI key opens on a team that is ready to work: a CEO, a product manager, a designer, a developer, a QA tester, a DevOps engineer and a security engineer, with a first task that waits for the owner's wish. The CEO hires somebody when the owner asks for it. `PAPERCLIP_TEAM_DIR=none` leaves the app empty, as it was before (see "Give it a team of agents" in the README).
+- StackRun can lead into VS Code in an app with a team too, unless the team stands beside another app.
+
+## 1.3.1 (2026-12-29)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.3.0.
 

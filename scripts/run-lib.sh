@@ -11,6 +11,14 @@ has_team() {
   [ -n "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ]
 }
 
+# An app that StackRun made comes with the team in the folder "team", on the AI key that came with it. The settings can name
+# another folder, or "none" for a Paperclip in which nobody waits. The team is on its included key only.
+own_team() {
+  [ "$PAPERCLIP_TEAM_DIR" != none ] || { unset PAPERCLIP_TEAM_DIR; return 0; }
+  [ -z "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ] && uses_app_key || return 0
+  export PAPERCLIP_TEAM_DIR="$APP_ROOT/team" PAPERCLIP_TEAM_WORK="${PAPERCLIP_TEAM_WORK:-$APP_ROOT/work}" PAPERCLIP_TEAM_OWN_KEY="${PAPERCLIP_TEAM_OWN_KEY:-off}"
+}
+
 # Seconds to wait after the Nth quick stop in a row: 10, 20, 40 ... up to 300.
 retry_wait() {
   local base=${RETRY_BASE:-10} cap=${RETRY_CAP:-300} n=$1 w

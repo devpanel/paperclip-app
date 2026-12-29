@@ -1,0 +1,167 @@
+# How Paperclip runs the seven agents, in the order of its list. scripts/team-load.js fills in what stands in {{ }}.
+# maxTurnsPerRun and timeoutSec, half an hour, are chosen: an agent that goes in circles comes to an end. graceSec, its time
+# to close what it is doing then, is what Paperclip's own page gives a new agent. What an agent builds shares the
+# container's memory with Paperclip, and going over it would take both down: npm hands its limit on to Node.
+# The CEO may hire, when the owner asks for somebody.
+schema: paperclip/v1
+schemaVersion: 7
+sidebar:
+  agents:
+    - ceo
+    - product-manager
+    - designer
+    - developer
+    - qa-tester
+    - devops-engineer
+    - security-engineer
+agents:
+  ceo:
+    icon: crown
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: true
+  product-manager:
+    icon: target
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: false
+  designer:
+    icon: wand
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: false
+  developer:
+    icon: code
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: false
+  qa-tester:
+    icon: bug
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: false
+  devops-engineer:
+    icon: rocket
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: false
+  security-engineer:
+    icon: shield
+    adapter:
+      type: claude_local
+      config:
+        model: claude-haiku-5-5
+        dangerouslySkipPermissions: true
+        maxTurnsPerRun: 60
+        timeoutSec: 1800
+        graceSec: 15
+        env:
+          npm_config_node_options: {"type": "plain", "value": "--max-old-space-size=1024"}
+    runtime:
+      aiConnection: {"provider": "anthropic", "method": "api_key", "mode": "shared", "connectionId": "{{connection}}", "grantId": "{{grant}}"}
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+    permissions:
+      canCreateAgents: false
+projects:
+  your-project:
+    status: in_progress
+    leadAgentSlug: ceo
+    color: "#2f6fd0"
+tasks:
+  # Paperclip folds a text that is 360 px high or more behind "Show more".
+  first-goal:
+    status: backlog
+    priority: medium
