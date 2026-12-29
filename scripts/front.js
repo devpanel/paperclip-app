@@ -160,7 +160,7 @@ function pass(req, res) {
 
 // StackRun's way in, for an app made with an owner token.
 // Of a team that stands beside an app, which PAPERCLIP_TEAM_HOME names, the second address is not an editor's.
-const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team, editor: team && process.env.PAPERCLIP_TEAM_HOME ? null : editorOf({ address: editor, notice: sendNotice }) });
+const entered = enter.front({ target, limit: healthLimit, notice: sendNotice, team, editor: team && process.env.PAPERCLIP_TEAM_HOME ? null : editorOf({ address: editor }) });
 
 // The websites of a team that is itself the app. What a team beside another app makes is shown by that app.
 const site = team && process.env.PAPERCLIP_TEAM_WORK && !process.env.PAPERCLIP_TEAM_HOME ? siteOf.front(process.env.PAPERCLIP_TEAM_WORK, process.env.PAPERCLIP_OWNER_TOKEN_SHA256) : null;

@@ -10,6 +10,15 @@ const { escaped } = require('./enter.js');
 const { FILES } = require('./task-files.js');
 
 const SCRIPT = 'document.forms[0].submit()';
+// It is seen for a second, until VS Code answers: a wheel, nothing to read. The button comes after 8 s, chosen, not measured,
+// for a browser in which the form does not send itself.
+const page = (form) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Opening VS Code</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:1.5rem;font:18px/1.5 system-ui,sans-serif;color:#1c2430;background:#fff}
+i{width:40px;height:40px;box-sizing:border-box;border:4px solid #8c959f55;border-top-color:currentColor;border-radius:50%;animation:turn .9s linear infinite}
+form{margin:0;visibility:hidden;animation:late 0s 8s forwards}button{font:inherit;min-height:44px;padding:0 1.2rem}
+@keyframes turn{to{transform:rotate(1turn)}}@keyframes late{to{visibility:visible}}
+@media(prefers-color-scheme:dark){body{color:#e8ecf2;background:#14181f}}@media(prefers-reduced-motion:reduce){i{animation-duration:4s}}</style>
+<i role="progressbar" aria-label="Opening VS Code"></i>${form}<script>${SCRIPT}</script></html>`;
 const log = (line) => console.log(`[starter] editor: ${line}`);
 
 // A file that is there is its owner's.
@@ -35,8 +44,8 @@ function linkFiles() {
   });
 }
 
-// address: the editor's. notice: front.js's own page. Null for an app without an editor, or with one that asks for no password.
-module.exports = ({ address, notice }) => {
+// address: the editor's. Null for an app without an editor, or with one that asks for no password.
+module.exports = ({ address }) => {
   const { CODES_ENABLE, CODES_AUTH, CODES_PORT, PASSWORD } = process.env;
   if (CODES_ENABLE !== 'yes' || CODES_AUTH !== 'yes' || !PASSWORD) return null;
   // Without a welcome page. A folder's own setting for that, workbench.startupEditor, changed nothing in 4.99.4 and 4.151.0.
@@ -56,9 +65,8 @@ module.exports = ({ address, notice }) => {
       res.setHeader('Content-Security-Policy', policy);
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      notice(res, ['Opening VS Code', `It opens by itself, with the files of your tasks. If it does not, press the button.</p>
-<form method="post" action="${escaped(sign)}"><input type="hidden" name="password" value="${escaped(PASSWORD)}"><button style="font:inherit;min-height:44px;padding:0 1.2rem">Open VS Code</button></form>
-<script>${SCRIPT}</script><p>`], 200, false);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(page(`<form method="post" action="${escaped(sign)}"><input type="hidden" name="password" value="${escaped(PASSWORD)}"><button>Open VS Code</button></form>`));
     },
   };
 };

@@ -2,6 +2,16 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
+## 1.4.1 (2026-12-29)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.4.0.
+
+By hand: nothing more than the usual update. The way back to 1.4.0 needs nothing: no data changes.
+
+Changed since 1.4.0:
+
+- On the way from StackRun into VS Code there is only a wheel that turns. The words and the button are gone; the button comes after 8 seconds, for a browser in which VS Code does not open by itself.
+
 ## 1.4.0 (2026-12-29)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.3.1.
