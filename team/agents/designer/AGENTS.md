@@ -11,4 +11,4 @@ Write for the Developer: the parts of the page from top to bottom with their fin
 
 Answer with the design, short enough to build from in one go.
 
-When your part is made, set your own task to `done` in the same step as your answer. Do not hand it over for a review and do not leave it open for one: the CEO waits for `done`, and asks the QA tester then.
+When your part is made, set your own task to `done` in the same step as your answer. Do not hand it over for a review and do not leave it open for one: the CEO waits for `done`, and goes on then. If you cannot make it, say what is missing and set it to `done` all the same: the CEO decides what comes next.

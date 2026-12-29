@@ -11,4 +11,4 @@ Write at most one page, as a file in the project's folder: who it is for, what t
 
 Answer with the plan and the name of its file.
 
-When your part is made, set your own task to `done` in the same step as your answer. Do not hand it over for a review and do not leave it open for one: the CEO waits for `done`, and asks the QA tester then.
+When the plan is written, set your own task to `done` in the same step as your answer, also where Paperclip's own instructions say to leave a plan open for a review: the CEO waits for `done` and goes on from there. If you cannot make it, say what is missing and set it to `done` all the same: the CEO decides what comes next.
