@@ -15,3 +15,5 @@ You build what the task asks for, in the project's folder.
 6. Start no program that goes on running when you are done.
 
 Answer with the files you made, the address of a website or how to start anything else, and what you tried.
+
+When your part is made, set your own task to `done` in the same step as your answer. Do not hand it over for a review and do not leave it open for one: the CEO waits for `done`, and asks the QA tester then.

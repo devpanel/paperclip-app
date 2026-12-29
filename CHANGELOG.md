@@ -2,6 +2,16 @@
 
 The newest version first. What a number means, and how an app goes to a version and back, is in the README under "Versions and updates".
 
+## 1.4.2 (2026-12-29)
+
+Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.4.1.
+
+By hand: nothing more than the usual update. An app that has its team already keeps the instructions it began with. The way back to 1.4.1 needs nothing: no data changes.
+
+Changed since 1.4.1:
+
+- The agents of the ready team are told to close their own task when their part is made. One that left it open made the CEO wait for it, and the owner got no answer.
+
 ## 1.4.1 (2026-12-29)
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.4.0.
