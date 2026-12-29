@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const TYPES = { css: 'text/css', html: 'text/html', js: 'text/javascript', json: 'application/json', mjs: 'text/javascript', svg: 'image/svg+xml', txt: 'text/plain', gif: 'image/gif', ico: 'image/x-icon', jpeg: 'image/jpeg', jpg: 'image/jpeg', mp4: 'video/mp4', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2' };
+const TYPES = { css: 'text/css', htm: 'text/html', html: 'text/html', js: 'text/javascript', json: 'application/json', mjs: 'text/javascript', svg: 'image/svg+xml', txt: 'text/plain', gif: 'image/gif', ico: 'image/x-icon', jpeg: 'image/jpeg', jpg: 'image/jpeg', mp4: 'video/mp4', pdf: 'application/pdf', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2' };
 // An agent wrote the page: it runs as a site of its own, without Paperclip's session, although the address is the same.
 const APART = 'sandbox allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-scripts';
 
@@ -20,7 +20,7 @@ function front(root, ownerToken) {
     let name;
     try { name = decodeURIComponent(address); } catch { return null; }
     const parts = name.split('/');
-    if (/[\\\0]/.test(name) || parts.some((part) => part.startsWith('.'))) return null;
+    if (!parts[0] || /[\\\0]/.test(name) || parts.some((part) => part.startsWith('.'))) return null;
     try {
       const top = await fs.promises.realpath(root);
       await fs.promises.access(path.join(top, parts[0], 'index.html'));

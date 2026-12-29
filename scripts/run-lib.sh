@@ -19,8 +19,8 @@ own_team() {
   [ -z "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ] && uses_app_key || return 0
   local kept="$APP_ROOT/.paperclip"
   if [ ! -f "$kept/own-team" ]; then
-    [ ! -f "$kept/instances/default/config.json" ] || return 0
-    mkdir -p "$kept" && : > "$kept/own-team" || return 0
+    [ ! -f "$kept/instances/default/config.json" ] || { echo "[starter] team: none, this app began without one"; return 0; }
+    mkdir -p "$kept" && : > "$kept/own-team" || { echo "[starter] team: none, .paperclip cannot be written"; return 0; }
   fi
   export PAPERCLIP_TEAM_DIR="$APP_ROOT/team" PAPERCLIP_TEAM_WORK="${PAPERCLIP_TEAM_WORK:-$APP_ROOT/work}" PAPERCLIP_TEAM_OWN_KEY="${PAPERCLIP_TEAM_OWN_KEY:-off}"
 }
