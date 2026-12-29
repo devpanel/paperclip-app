@@ -1,6 +1,7 @@
 'use strict';
 // Shows the websites that the team made, which are files in the folder it works in: /_site/<key>/<folder>/. The key comes
-// from the owner token, so the address opens for whoever was given it, without a sign-in: the owner can pass it on.
+// from the owner token, so the address opens for whoever was given it, without a sign-in: the owner can pass it on. Only
+// folders with an index.html are shown: a plan or notes beside them are no website.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +23,7 @@ function front(root, ownerToken) {
     if (/[\\\0]/.test(name) || parts.some((part) => part.startsWith('.'))) return null;
     try {
       const top = await fs.promises.realpath(root);
+      await fs.promises.access(path.join(top, parts[0], 'index.html'));
       // A link in the folder can lead out of it.
       let file = await fs.promises.realpath(path.join(top, ...parts));
       if ((await fs.promises.stat(file)).isDirectory()) {
@@ -43,7 +45,7 @@ function front(root, ownerToken) {
       return res.end();
     }
     const type = file && (TYPES[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream');
-    const headers = { 'Content-Type': /^text|json|svg/.test(type || 'text') ? `${type || 'text/plain'}; charset=utf-8` : type, 'Content-Security-Policy': APART, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
+    const headers = { 'Content-Type': /^text|json|svg/.test(type || 'text') ? `${type || 'text/plain'}; charset=utf-8` : type, 'Content-Security-Policy': APART, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
     if (!file) {
       res.writeHead(404, headers);
       return res.end('There is no page here.');

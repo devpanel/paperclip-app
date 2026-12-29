@@ -202,14 +202,14 @@ The address and the token are in `.paperclip/memory-door.json`, which only the a
 
 Whoever makes the app can have a team wait in it: a company with agents, a project and tasks, which belongs to the first person who comes in with a ticket (see above). In an app without `PAPERCLIP_OWNER_TOKEN_SHA256` nothing of this happens.
 
-An app that StackRun made has a team without any setting, when an AI key came with it and its settings say nothing about Claude: the seven agents in the folder [team](team). They work in `work/`, which is kept over a restart, and on the included key only. A website that they make there opens at an address of its own, `/_site/<key>/<its folder>/`, which the CEO names: it needs no sign-in, so its owner can pass it on, and it runs apart from Paperclip. The CEO may hire others. In an app that somebody has opened already, nothing is loaded.
+An app that StackRun made has a team without any setting, when an AI key came with it and its settings say nothing about Claude: the seven agents in the folder [team](team). They work in `work/`, which is kept over a restart, and on the included key only. A website that they make there opens at an address of its own, `/_site/<key>/<its folder>/`, which the CEO names: it needs no sign-in, so its owner can pass it on, and it runs apart from Paperclip. All websites of an app have the same key: who has the address of one can open the others by the names of their folders. Files that belong to no website are not shown. The CEO may hire others. An app from before 1.4.0 gets no team when its code is updated, and works as before.
 
 | Name | Value |
 |---|---|
 | `PAPERCLIP_TEAM_DIR` | `none` for a Paperclip in which nobody waits, or the folder with another team, in the form in which Paperclip exports a company (`COMPANY.md`, `.paperclip.yaml`, `agents/`, `projects/`, `tasks/`) |
-| `PAPERCLIP_TEAM_WORK` | the folder in which the project's agents work; it is made if it is not there |
+| `PAPERCLIP_TEAM_WORK` | the folder in which the project's agents work; it is made if it is not there. Its websites are shown at `/_site/<key>/`, unless the team stands beside an app. In the team's files `{{work}}` stands for it, and `{{site}}` for that address |
 | `PAPERCLIP_TEAM_HOME` | for a team that stands beside an app: the app's address, for which `{{app}}` stands in the team's files. Then no ticket leads into VS Code |
-| `PAPERCLIP_TEAM_OWN_KEY` | `off` for a trial that shall work on its included AI key only: the page for an own key takes none. With anything else, or without it, the page is open |
+| `PAPERCLIP_TEAM_OWN_KEY` | `off` for a trial that shall work on its included AI key only: the page for an own key takes none. With anything else, or without it, the page is open; for the team that comes without a setting it is `off` |
 
 In `.paperclip.yaml`, `{{connection}}` and `{{grant}}` stand for the AI key that came with the app (see "An app that comes with its own AI key"), which such an app has to have.
 

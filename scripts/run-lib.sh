@@ -12,10 +12,16 @@ has_team() {
 }
 
 # An app that StackRun made comes with the team in the folder "team", on the AI key that came with it. The settings can name
-# another folder, or "none" for a Paperclip in which nobody waits. The team is on its included key only.
+# another folder, or "none" for a Paperclip in which nobody waits. The team is on its included key only. An app from before
+# there was this team keeps Paperclip's own behaviour: Paperclip was set up in it, and the file that says "own team" was not made.
 own_team() {
   [ "$PAPERCLIP_TEAM_DIR" != none ] || { unset PAPERCLIP_TEAM_DIR; return 0; }
   [ -z "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ] && uses_app_key || return 0
+  local kept="$APP_ROOT/.paperclip"
+  if [ ! -f "$kept/own-team" ]; then
+    [ ! -f "$kept/instances/default/config.json" ] || return 0
+    mkdir -p "$kept" && : > "$kept/own-team" || return 0
+  fi
   export PAPERCLIP_TEAM_DIR="$APP_ROOT/team" PAPERCLIP_TEAM_WORK="${PAPERCLIP_TEAM_WORK:-$APP_ROOT/work}" PAPERCLIP_TEAM_OWN_KEY="${PAPERCLIP_TEAM_OWN_KEY:-off}"
 }
 

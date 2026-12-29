@@ -6,7 +6,7 @@ The newest version first. What a number means, and how an app goes to a version 
 
 Paperclip 2026.1221.0, with Claude Code 2.1.328 for its agents, as in 1.3.1.
 
-By hand: nothing more than the usual update. An app that somebody has opened already keeps what is in it, and gets no team. The way back to 1.3.1 needs nothing: no data changes.
+By hand: nothing more than the usual update. An app from before 1.4.0 gets no team and works as before. The way back to 1.3.1 needs nothing: no data changes.
 
 New since 1.3.1:
 

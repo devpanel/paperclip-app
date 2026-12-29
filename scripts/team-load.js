@@ -16,7 +16,7 @@ const db = connect();
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const log = (line) => console.log(`[starter] team: ${line}`);
 
-// The team's files, with what only this app knows in the place of {{app}}, {{site}}, {{connection}} and {{grant}}.
+// The team's files, with what only this app knows in the place of {{app}}, {{site}}, {{work}}, {{connection}} and {{grant}}.
 function read(words) {
   const files = {};
   for (const entry of fs.readdirSync(PAPERCLIP_TEAM_DIR, { recursive: true, withFileTypes: true })) {
@@ -72,7 +72,7 @@ async function load({ loader, admin, half }) {
       await ask('POST', `admin/users/${me}/demote-instance-admin`, {});
     }
     const { id, grantId } = await connection(ask, company);
-    const files = read({ app: PAPERCLIP_TEAM_HOME, site: new URL(site.pathOf(PAPERCLIP_OWNER_TOKEN_SHA256), PAPERCLIP_PUBLIC_URL).href, connection: id, grant: grantId });
+    const files = read({ app: PAPERCLIP_TEAM_HOME, site: new URL(site.pathOf(PAPERCLIP_OWNER_TOKEN_SHA256), PAPERCLIP_PUBLIC_URL).href, work: PAPERCLIP_TEAM_WORK, connection: id, grant: grantId });
     const { projects, warnings } = await ask('POST', `companies/${company}/imports/apply`, {
       source: { type: 'inline', files, expectedFileCount: Object.keys(files).length },
       include: { company: false, agents: true, projects: true, issues: true, skills: false },
