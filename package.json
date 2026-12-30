@@ -1,7 +1,7 @@
 {
-  "name": "paperclip-starter",
+  "name": "paperclip-app",
   "private": true,
   "engines": { "node": ">=24.11.0" },
-  "dependencies": { "paperclipai": "2026.1214.0" },
+  "dependencies": { "paperclipai": "2026.1221.0", "postgres": "3.4.11" },
   "overrides": { "@agentclientprotocol/claude-agent-acp@0.73.0": { "@anthropic-ai/claude-agent-sdk": "0.3.328" } }
 }

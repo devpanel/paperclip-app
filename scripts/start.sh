@@ -2,13 +2,14 @@
 set -e
 cd "$APP_ROOT"
 . scripts/env.sh
+. scripts/run-lib.sh
 if [ -z "$DATABASE_URL" ]; then
   echo "[starter] PostgreSQL is off for this app: create it again with \"Use multiple databases\" on"
   sleep 60; exit 1
 fi
 umask 077
 mkdir -p "$PAPERCLIP_HOME"
-# Paperclip installs plugins in ~/.paperclip whatever PAPERCLIP_HOME says (seen in 2026.1214.0), and ~ is not kept.
+# Paperclip installs plugins in ~/.paperclip whatever PAPERCLIP_HOME says (seen in 2026.1221.0), and ~ is not kept.
 [ -e "$HOME/.paperclip" ] || ln -s "$PAPERCLIP_HOME" "$HOME/.paperclip" || true
 [ "$HOME/.paperclip" -ef "$PAPERCLIP_HOME" ] || echo "[starter] ~/.paperclip is not the kept folder: plugins installed now are lost at the next restart"
 secret="$PAPERCLIP_HOME/auth.secret"
@@ -20,14 +21,36 @@ want="$(sha256sum < package.json)"
 # npm reports success when the download of a package it calls optional failed, but Paperclip does not start without
 # sharp's: so load it, and install again when that fails.
 loads() { node -e 'require("sharp")'; }
+# The Paperclip that is in the folder. After an install that failed it is not the one package.json asks for.
+present() { node -p 'require("./node_modules/paperclipai/package.json").version' 2> /dev/null; }
 if [ "$(cat .installed 2>/dev/null)" != "$want" ] || ! loads 2> /dev/null; then
   rm -f .installed
-  npm install --no-save --no-audit --no-fund
-  loads
+  { npm install --no-save --no-audit --no-fund && loads; } || {
+    code=$?
+    echo "[starter] Paperclip $(node -p 'require("./package.json").dependencies.paperclipai') could not be installed. In the folder: $(present || echo none)"
+    exit "$code"
+  }
   echo "$want" > .installed
+fi
+echo "[starter] paperclip-app $(cat VERSION), Paperclip $(present). What changed: https://github.com/devpanel/paperclip-app/releases"
+if has_team; then
+  node scripts/team-db.js
+  # Everybody who can ask Paperclip can make an account in it. Before the owner has come only scripts/front.js may, which
+  # stands in the same pod: no other app of the cluster.
+  export PAPERCLIP_BIND=loopback
 fi
 export PORT=$PAPERCLIP_PORT
 # Agents' commands get Paperclip's environment: the memory's token is only for scripts/memory.js.
 unset PAPERCLIP_MEMORY_URL PAPERCLIP_MEMORY_TOKEN
+# Paperclip hires no Claude agent while it finds no "claude" command. Its own packages bring the program, but no command.
+if ! command -v claude > /dev/null && [ ! -e node_modules/.bin/claude ]; then
+  for program in node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude; do
+    [ -x "$program" ] && ln -sf "../../$program" node_modules/.bin/claude && break
+  done
+fi
+# For agents that nobody gave a connection. Those with one, scripts/ai-key.js's too, have these three blanked by Paperclip.
+if uses_app_key; then
+  export ANTHROPIC_BASE_URL="$DP_AI_BASE_URL" ANTHROPIC_AUTH_TOKEN="$DP_AI_VIRTUAL_KEY" ANTHROPIC_MODEL=claude-haiku-5-5
+fi
 [ -f "$PAPERCLIP_HOME/instances/default/config.json" ] || exec npx paperclipai onboard --yes --bind lan --no-install-service
 exec npx paperclipai run

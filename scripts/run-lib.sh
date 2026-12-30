@@ -1,5 +1,29 @@
 #!/bin/bash
-# Helpers for run.sh. RETRY_* and LOG_* only exist so tests can use small numbers; the defaults are what runs.
+# Helpers for run.sh and start.sh. RETRY_* and LOG_* only exist so tests can use small numbers; the defaults are what runs.
+
+# Whether Claude works on the key DevPanel made for the app: not when the app's settings say anything about Claude.
+uses_app_key() {
+  [ -n "$DP_AI_VIRTUAL_KEY" ] && [ -n "$DP_AI_BASE_URL" ] && [ -z "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN$ANTHROPIC_BASE_URL$ANTHROPIC_MODEL$CLAUDE_CODE_OAUTH_TOKEN$CLAUDE_CODE_USE_BEDROCK$CLAUDE_CODE_USE_VERTEX" ]
+}
+
+# Whether the app comes with a team in a folder. Only the person StackRun sends can be given it, so not without an owner token.
+has_team() {
+  [ -n "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ]
+}
+
+# An app that StackRun made comes with the team in the folder "team", on the AI key that came with it. The settings can name
+# another folder, or "none" for a Paperclip in which nobody waits. The team is on its included key only. An app from before
+# there was this team keeps Paperclip's own behaviour: Paperclip was set up in it, and the file that says "own team" was not made.
+own_team() {
+  [ "$PAPERCLIP_TEAM_DIR" != none ] || { unset PAPERCLIP_TEAM_DIR; return 0; }
+  [ -z "$PAPERCLIP_TEAM_DIR" ] && [ -n "$PAPERCLIP_OWNER_TOKEN_SHA256" ] && uses_app_key || return 0
+  local kept="$APP_ROOT/.paperclip"
+  if [ ! -f "$kept/own-team" ]; then
+    [ ! -f "$kept/instances/default/config.json" ] || { echo "[starter] team: none, this app began without one"; return 0; }
+    mkdir -p "$kept" && : > "$kept/own-team" || { echo "[starter] team: none, .paperclip cannot be written"; return 0; }
+  fi
+  export PAPERCLIP_TEAM_DIR="$APP_ROOT/team" PAPERCLIP_TEAM_WORK="${PAPERCLIP_TEAM_WORK:-$APP_ROOT/work}" PAPERCLIP_TEAM_OWN_KEY="${PAPERCLIP_TEAM_OWN_KEY:-off}"
+}
 
 # Seconds to wait after the Nth quick stop in a row: 10, 20, 40 ... up to 300.
 retry_wait() {
